@@ -1756,7 +1756,7 @@ function renderRoster(){
     const del=document.createElement('button');del.type='button';del.className='btn small danger';
     const key='del-'+p.id; del.textContent=confirmKey===key?'Bekreft sletting':'Slett';
     del.onclick=()=>{ if(confirmKey!==key){confirmKey=key;renderRoster();return;}
-      S.players=S.players.filter(x=>x.id!==p.id);if(S.added)S.added=S.added.filter(a=>a.id!==p.id);delete S.present[p.id];delete S.teams.present[p.id];confirmKey=null;cleanGroups();cleanTeams();save();render();};
+      S.players=S.players.filter(x=>x.id!==p.id);statsAnon();if(S.added)S.added=S.added.filter(a=>a.id!==p.id);delete S.present[p.id];delete S.teams.present[p.id];confirmKey=null;cleanGroups();cleanTeams();save();render();};
     r.appendChild(seg);if(CAN)r.appendChild(del);box.appendChild(r);
   });
   if(!S.players.length) box.innerHTML='<div class="hint">Ingen spillere ennå. Legg til over, eller importer en liste.</div>';
@@ -1835,6 +1835,12 @@ const ST_LVC=['#1F6B46','#55A077','#A9D2B7','#DCEBE0'];
 const stLv=l=>Math.max(1,Math.floor(Number(l)||1));
 const stSort=a=>a.slice().sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0);
 /* Treningene før v100 hentes fra gruppene appen husker (historikken), så statistikken ikke starter tom. */
+/* v105 (f99): spillere som har sluttet, blir anonyme i oppmøtet («~»). Tellingen per trening står, men ingen kobling til barnet. */
+function statsAnon(){
+  if(!S.stats||!S.stats.length) return false; const ids=new Set(S.players.map(p=>p.id)); let ch=false;
+  S.stats.forEach(t=>{ if(Array.isArray(t.p)) t.p=t.p.map(id=>{ if(id==='~'||ids.has(id)) return id; ch=true; return '~'; }); });
+  return ch;
+}
 function statsBackfill(){
   if(!CAN) return false;
   const have=new Set((S.stats||[]).map(x=>x.d)), td=todayStr(), ids=new Set(S.players.map(p=>p.id)), add=[];
@@ -1898,14 +1904,22 @@ function stEditor(){
     ${E.isNew?'':`<button class="btn danger" id="stDel">${STP.del===E.d?'Bekreft: avlyst':'Avlyst – ikke tell med'}</button>`}</div>
     <div class="hint">Ble treningen avlyst, trykk «Avlyst – ikke tell med». Den blir stående i listen, så den kan rettes igjen.</div></div>`;
 }
+let USE_CACHE=undefined;
+/* ISO-uke (v105, f102) */
+const wkOf=s=>{const d=new Date(s+'T12:00:00Z'),t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())),day=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-day+3);const y=t.getUTCFullYear(),f=new Date(Date.UTC(y,0,4));return {y,w:1+Math.round(((t-f)/864e5-3+((f.getUTCDay()+6)%7))/7)};};
 function renderStats(){
   const box=$('statsBox'); if(!box) return;
   if(tab!=='statistikk'||!CAN){ box.innerHTML=''; return; }
-  if(statsBackfill()) save();
+  if(statsBackfill()|statsAnon()) save();
   const R=statsCalc(), miss=R.all.filter(x=>x.src==='mangler'), grp=R.all.some(x=>x.src==='grupper');
   const avg=R.T.length?R.T.reduce((a,t)=>a+t.p.length,0)/R.T.length:0;
   let h='';
   if(STP.edit) h+=stEditor();
+  { const U=window.G2018_USAGE, ym=todayStr().slice(0,7), D=USE_CACHE;
+    if(U&&D===undefined){ USE_CACHE=null; U.read().then(d=>{ USE_CACHE=d||{}; if(tab==='statistikk') renderStats(); }); }
+    if(D&&(D.opens||D.help)){ const o=(D.opens||{})[ym]||0, hp=(D.help||{})[ym]||0, mon=Object.keys(D.opens||{}).sort().slice(-1)[0];
+      h+=`<div class="panel"><h2>Bruk av appen</h2><div class="row" style="gap:14px 28px;flex-wrap:wrap"><div><div class="label">Åpnet denne måneden</div><div class="count">${o}</div></div><div><div class="label">«Slik gjør du» og «Vis meg»</div><div class="count">${hp}</div></div></div>
+        <div class="hint">Telles uten å lagre hvem: bare antall ganger appen er åpnet og hjelpen er brukt, per måned.</div></div>`; } }
   h+=`<div class="panel"><h2>Oppmøte</h2>
     ${R.T.length?`<div class="row" style="gap:14px 28px;flex-wrap:wrap"><div><div class="label">Treninger</div><div class="count">${R.T.length}</div></div><div><div class="label">Snitt spillere</div><div class="count">${avg.toFixed(1).replace('.',',')}</div></div><div><div class="label">Spillere nå</div><div class="count">${S.players.length}</div></div><div><div class="label">Trenertimer</div><div class="count">${stH(R.hours)}</div></div><div><div class="label">Snitt per trener</div><div class="count">${stH(R.hAvg)} <small>t</small></div></div></div>
     <div class="hint">Trenertimer = treningens lengde + ${ST_PREP} min oppmøte og rigg, for hver trener som var der.</div>`
@@ -2281,7 +2295,12 @@ function renderWheel(){
   h+=`<div class="wh-strip" aria-hidden="true">${WHEEL.map(p=>{const t=periodTheme(p);const n=p.w[1]-p.w[0]+1;return `<span class="${p.id===cur?'on':''}" style="flex:${n} 1 0;background:${t===null?'var(--line)':TCOL[t]}" title="${esc(p.name)}"></span>`;}).join('')}</div>`;
   h+=`<div class="wh-strip-lbl"><span>Høst 2026</span><span>Vår 2027</span><span>Høst 2027</span></div>`;
   h+=`<div class="wh-legend">${TFULL.map((n,i)=>`<span><span class="wh-sw" style="background:${TCOL[i]}"></span>${esc(THEMES[i])}</span>`).join('')}</div>`;
+  /* v105 (f102): påminnelse om ny lagkode ved sesongstart (uke 51–4 før vårsesongen, uke 32–37 før høstsesongen) */
+  { const W=wkOf(todayStr()), y=W.y, w=W.w, key=w>=30&&w<=40?y+'-h':(w>=50?(y+1)+'-v':y+'-v');
+    if((w>=51||w<=4||(w>=32&&w<=37))&&((S.settings||{}).codeSeason!==key))
+      h=`<div class="note" id="whCode"><b>Sesongstart: ny lagkode.</b> Bytt lagkoden, så trenere som har sluttet, ikke kommer inn i appen. Lagkoden byttes sammen med Claude (laget flyttes til den nye koden). Gi så den nye koden til trenerne som er med videre.<div class="row" style="margin-top:8px"><button type="button" class="btn small" id="whCodeDone">Gjort</button></div></div>`+h; }
   $('whNow').innerHTML=h;
+  if($('whCodeDone')) $('whCodeDone').onclick=()=>{ const W=wkOf(todayStr()), y=W.y, w=W.w; S.settings.codeSeason=w>=30&&w<=40?y+'-h':(w>=50?(y+1)+'-v':y+'-v'); save(); renderWheel(); };
 
   // --- øvelser til perioden ---
   const pt0=now.p?periodTheme(now.p):null; const defT=(pt0===null||pt0===undefined)?0:pt0;
@@ -4342,6 +4361,11 @@ const FB_CFG={apiKey:"AIzaSyA5OdW9FBQHitJUzlNvwVXZvLlxFjLT5WI",authDomain:"g2018
 const ADMIN_EMAIL='g2018.manglerud@gmail.com';
 const FB_VER='10.14.1';
 const LS_CODE='g2018-app-lagkode';
+/* v105 (f103): bruksmåling uten personopplysninger – bare antall per måned, aldri hvem. Feiler stille. */
+let USAGE=null, USAGE_DATA=null; const USAGE_SEEN={};
+function bumpUsage(k){ try{ if(!USAGE||typeof firebase==='undefined') return; if(k==='opens'&&USAGE_SEEN.opens) return; USAGE_SEEN[k]=true;
+  const ym=todayStr().slice(0,7); USAGE.set({[k]:{[ym]:firebase.firestore.FieldValue.increment(1)}},{merge:true}).catch(()=>{}); }catch(e){} }
+window.G2018_USAGE={bump:k=>bumpUsage(k),read:async()=>{ try{ if(!USAGE) return null; const s=await USAGE.get(); USAGE_DATA=s.exists?s.data():{}; return USAGE_DATA; }catch(e){ return null; } }};
 const normCode=s=>String(s).toLowerCase().trim().replace(/[\s_–—]+/g,'-').replace(/-+/g,'-');
 async function teamKey(code){
   const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('g2018-trening:'+normCode(code)));
@@ -4422,6 +4446,7 @@ async function connect(code,quiet){
   let user; try{ user=await ensureUser(); }catch(e){ showLock('Fikk ikke koblet til. Sjekk nettet og prøv igjen.'); return; }
   const owner=isAdminUser(user);
   REF=wrapDoc(FB.fs.doc(`lag/${key}/team/main`)); REFS=wrapDoc(FB.fs.doc(`lag/${key}/session/current`));
+  USAGE=FB.fs.doc(`lag/${key}/meta/usage`); bumpUsage('opens');
   let exists=null;
   try{ exists=!!(await REF.get()); }
   catch(e){ exists=null; }
@@ -4791,7 +4816,7 @@ function init(){
   const hb=$('helpBtn'); if(hb) hb.onclick=()=>{ sheet.hidden=false; sheet.querySelector('.hp-box').scrollTop=0; };
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!sheet.hidden) close(); });
 }
-window.G2018_VISMEG={start,stop,tours:()=>Object.keys(TOURS),current:()=>{ const st=cur&&cur.steps[ix]; return st?(st._after&&visible(st._after)?st._after:st._el):null; }};   /* current brukes av kontrollen */
+window.G2018_VISMEG={start:(...a)=>{ try{ window.G2018_USAGE&&window.G2018_USAGE.bump('help'); }catch(e){} return start(...a); },stop,tours:()=>Object.keys(TOURS),current:()=>{ const st=cur&&cur.steps[ix]; return st?(st._after&&visible(st._after)?st._after:st._el):null; }};   /* current brukes av kontrollen */
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
 })();
 /* ===== VIS MEG (slutt) ===== */
