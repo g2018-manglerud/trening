@@ -858,6 +858,13 @@ body:not(.coach-open) #coachAtt{display:none}
       <div class="hint">Etter hver trening husker verktøyet av seg selv hvem som var i gruppe sammen (bare de som var til stede). Når du lager nye grupper, prøver det å unngå de samme parene. De siste 10 treningene teller, og nyere treninger teller mest.</div>
       <div class="row"><button class="btn danger" id="clearHist">Glem historikken</button></div>
     </div>
+    <div class="panel" id="codePanel">
+      <h2>Bytt lagkode</h2>
+      <div class="hint">Gjør dette ved sesongstart, så trenere som har sluttet, ikke kommer inn. Skriv en ny kode med minst tre ord. Appen flytter hele laget til den nye koden, sjekker at alt kom med, og sletter det gamle. Telefoner med den gamle koden får beskjed om å spørre deg om den nye. Gjør det når ingen andre bruker appen.</div>
+      <input id="newCode" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ny lagkode, f.eks. tre ord">
+      <div class="row"><button class="btn" id="codeBtn" type="button">Bytt lagkode</button></div>
+      <div id="codeMsg"></div>
+    </div>
     <div class="panel">
       <h2>Flytt data fra den gamle siden</h2>
       <div class="hint">Lim inn innholdet i dataflyttingsfilen du fikk av Claude. Spillere, nivåer, lag, trenere og årshjul blir erstattet, og alle trenere ser dem med en gang.</div>
@@ -916,14 +923,31 @@ function saveLocal(){ if(DEMO) return; try{ localStorage.setItem(LS,JSON.stringi
 let forceSess=false;
 let MODE='loading', CAN=true, CANS=true, REF=null, REFS=null, SESS=null, lastM='', lastS='';
 let DEMO=null;   /* øving i «Slik gjør du» (v94) */
+/* v106 (f106): nivåene i lag/<lag>/admin/levels. LVL = det som er lest derfra. LVL_OK = dokumentet kan skrives
+   (først da tas nivåene ut av team/main). mainHadLevels = team/main fra serveren har fortsatt nivåer. */
+let LEVELS=null, LVL={levels:null,groupLevels:null}, LVL_LOADED=false, LVL_OK=false, lastL='', mainHadLevels=false, mainSeen=false;
+/* Når både team/main og admin/levels er lest: skriv admin/levels og ta nivåene ut av team/main (én gang). */
+function lvlSync(){ if(!CAN||MODE!=='shared'||!LVL_LOADED||!mainSeen) return;
+  if(ensureRank()||!lastL||mainHadLevels){ mainHadLevels=false; lastM=''; setTimeout(save,0); } }
 let S=emptyState();
 let sel=null, selCtx='g', tab='trening', confirmKey=null;
 let dirty=false, writing=false, saveTimer=null, changeNo=0;
+let teamMoving=false, CUR_KEY=null;   /* v106 (f105) */
 
 /* To dokumenter: team/main (spillere, nivåer, lag, innstillinger – bare eieren skriver)
    og session/current (oppmøte, grupper, historikk – eieren og trenere med Bidragsyter-tilgang skriver). */
-const sessPart=()=>({present:S.present||{},presentDay:S.presentDay||null,groups:S.groups||null,groupLevels:S.groupLevels||null,history:S.history||[],coachPresent:S.coachPresent||{},coachHomes:S.coachHomes||null,lead:S.lead||null,lock:S.lock||null,venue:S.venue||null,added:S.added||[],clock:S.clock||null,intern:S.intern||null,stats:S.stats||[]});
-const mainPart=()=>{const o=Object.assign({},S);delete o.present;delete o.groups;delete o.history;delete o.coachPresent;delete o.coachHomes;delete o.lead;delete o.presentDay;delete o.groupLevels;delete o.lock;delete o.venue;delete o.added;delete o.clock;delete o.intern;delete o.stats;return o;};
+const sessPart=()=>({present:S.present||{},presentDay:S.presentDay||null,groups:S.groups||null,groupRank:S.groupRank||null,history:S.history||[],coachPresent:S.coachPresent||{},coachHomes:S.coachHomes||null,lead:S.lead||null,lock:S.lock||null,venue:S.venue||null,added:S.added||[],clock:S.clock||null,intern:S.intern||null,stats:S.stats||[]});
+const mainPart=()=>{const o=Object.assign({},S);delete o.present;delete o.groups;delete o.history;delete o.coachPresent;delete o.coachHomes;delete o.lead;delete o.presentDay;delete o.groupLevels;delete o.lock;delete o.venue;delete o.added;delete o.clock;delete o.intern;delete o.stats;delete o.groupRank;
+  if(MODE==='shared'&&LVL_OK) o.players=(o.players||[]).map(p=>{ const q=Object.assign({},p); delete q.level; return q; });   /* v106 (f106) */
+  return o;};
+/* v106 (f106): dokumentet bare administrator kan lese. Nivåer for spillere som er slettet, tas bort. */
+function levelsDoc(){
+  const ids=new Set(S.players.map(p=>p.id)), lv={}, gl={};
+  Object.entries(LVL.levels||{}).forEach(([id,l])=>{ if(ids.has(id)) lv[id]=l; });
+  S.players.forEach(p=>{ const l=Number(p.level); if(l>0) lv[p.id]=l; });
+  if(S.groupLevels) Object.entries(S.groupLevels).forEach(([id,l])=>{ if(ids.has(id)) gl[id]=l; });
+  return {levels:lv,groupLevels:S.groupLevels?gl:null};
+}
 function save(){
   if(DEMO) return;   /* øving i «Slik gjør du»: ingenting lagres */
   syncCurrent();
@@ -934,9 +958,12 @@ function save(){
   clearTimeout(saveTimer); saveTimer=setTimeout(flushShared,600);
 }
 async function flushShared(){
+  if(teamMoving) return;   /* v106 (f105): laget flyttes til ny kode – ingenting skrives til den gamle */
   if(writing){ saveTimer=setTimeout(flushShared,400); return; }
   writing=true; const mine=changeNo; const now=new Date().toISOString();
   try{
+    if(CAN&&LEVELS&&LVL_LOADED){ const L=levelsDoc(), ls=JSON.stringify(L);   /* v106 (f106): nivåene skrives før team/main */
+      if(ls!==lastL){ try{ await LEVELS.set(L); lastL=ls; LVL=L; LVL_OK=true; }catch(e){ LVL_OK=false; } } }
     if(CAN&&REF){ const m=JSON.stringify(mainPart()); if(m!==lastM){ await REF.set(Object.assign(JSON.parse(m),{updatedAt:now})); lastM=m; }
       /* Nye spillere fra oppropet står nå i spillerlisten – da trengs de ikke lenger i økta. */
       if(S.added&&S.added.length&&S.added.every(a=>JSON.parse(lastM).players.some(p=>p.id===a.id))) S.added=[]; }
@@ -949,7 +976,7 @@ async function flushShared(){
   }
   writing=false;
 }
-function applySess(d){ S.lock=d.lock||null; S.venue=d.venue||null; S.groupLevels=d.groupLevels||null; S.presentDay=d.presentDay||null; S.lead=d.lead||null; S.coachPresent=d.coachPresent||{}; S.coachHomes=d.coachHomes||null; S.present=d.present||{}; S.groups=d.groups||null; S.history=Array.isArray(d.history)?d.history:[]; S.added=Array.isArray(d.added)?d.added:[]; S.clock=d.clock||null; S.intern=d.intern||null; S.stats=Array.isArray(d.stats)?d.stats:[]; mergeAdded(); }
+function applySess(d){ S.lock=d.lock||null; S.venue=d.venue||null; S.groupRank=d.groupRank||null; if(d.groupLevels) S.groupLevels=d.groupLevels; S.presentDay=d.presentDay||null; S.lead=d.lead||null; S.coachPresent=d.coachPresent||{}; S.coachHomes=d.coachHomes||null; S.present=d.present||{}; S.groups=d.groups||null; S.history=Array.isArray(d.history)?d.history:[]; S.added=Array.isArray(d.added)?d.added:[]; S.clock=d.clock||null; S.intern=d.intern||null; S.stats=Array.isArray(d.stats)?d.stats:[]; mergeAdded(); }
 /* Spillere lagt til i oppropet av en trener (v95): vises med en gang for alle, og flyttes inn i spillerlisten når administrator åpner appen. */
 function mergeAdded(){
   const A=S.added||[]; if(!A.length) return;
@@ -962,6 +989,26 @@ const byId=id=>S.players.find(p=>p.id===id);
 const presentPlayers=()=>S.players.filter(p=>S.present[p.id]);
 const fmt=l=>Number.isInteger(l)?String(l):Math.floor(l)+'½';
 const dot=l=>Number.isInteger(l)?`<span class="dot d${l}"></span>`:`<span class="dot" style="background:linear-gradient(90deg,var(--l${Math.floor(l)}) 50%,var(--l${Math.ceil(l)}) 50%)"></span>`;
+/* v106 (f106): gruppenivå. Rangen til spillerens faste gruppe (1 = lavest nivåsnitt da gruppene ble laget).
+   Alle telefoner regner utjevningen med dette, så de får samme svar uten å kjenne nivåene. */
+function rankOf(groups){
+  const m=groups.map((g,i)=>{ const l=g.map(id=>Number((byId(id)||{}).level)).filter(x=>x>0); return {i,v:l.length?l.reduce((a,b)=>a+b,0)/l.length:99}; }).sort((a,b)=>a.v-b.v||a.i-b.i);
+  const r=new Array(groups.length); m.forEach((x,k)=>r[x.i]=k+1); return r;
+}
+function glFn(){
+  const G=S.groups||[], R=Array.isArray(S.groupRank)&&S.groupRank.length===G.length?S.groupRank:rankOf(G), m=new Map();
+  G.forEach((g,i)=>g.forEach(id=>m.set(id,R[i]))); const w=Math.max(2,G.length);
+  return id=>m.has(id)?m.get(id):w;
+}
+/* Ekte nivå der telefonen har det (administrator), ellers gruppenivå. Bare for det som regnes på én telefon og lagres. */
+function levMap(){ const g=glFn(), m=new Map(); S.players.forEach(p=>{ const l=Number(p.level); m.set(p.id,l>0?l:g(p.id)); }); return m; }
+const withLev=ps=>{ const m=levMap(); return ps.map(p=>Object.assign({},p,{level:m.get(p.id)||2})); };
+/* Administrator: lagre rangen hvis den mangler (grupper laget før v106). */
+function ensureRank(){
+  if(!CAN||!S.groups||!S.groups.length||(Array.isArray(S.groupRank)&&S.groupRank.length===S.groups.length)) return false;
+  if(!S.players.some(p=>Number(p.level)>0)) return false;
+  S.groupRank=rankOf(S.groups); return true;
+}
 const levelSteps=()=>{const a=[];for(let l=1;l<=S.settings.levels;l+=0.5)a.push(l);return a;};
 const norm=s=>s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/ø/g,'o').replace(/æ/g,'ae').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 
@@ -986,6 +1033,7 @@ function generate(includeCurrent){
   S.lock=null;
   const ps=S.players.slice(); const n=ps.length;
   if(n===0){S.groups=null;return;}
+  if(ps.some(p=>!(Number(p.level)>0))){ const q=withLev(ps); ps.splice(0,ps.length,...q); }   /* v106 (f106) */
   const G=groupCountFor(n,S.settings.groups); const sz=sizes(n,G);
   const strict=S.settings.mix==='strict';
   // Hele nivåer holder seg nær sitt nivå. Halve nivåer (1½, 2½) kan havne hvor som helst mellom de to nivåene.
@@ -1010,7 +1058,7 @@ function generate(includeCurrent){
   // Tilfeldig rekkefølge på gruppene, så nivået ikke kan leses ut fra gruppenummeret.
   const out=best.map(g=>g.map(p=>p.id));
   for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
-  S.groups=out;
+  S.groups=out; S.groupRank=rankOf(out);   /* v106 (f106) */
   S.groupLevels={}; S.players.forEach(p=>S.groupLevels[p.id]=p.level);
 }
 function cleanGroups(){
@@ -1282,7 +1330,7 @@ function addRollPlayer(raw){
   let moved=null;
   if(S.groups&&S.groups.length){
     S.groupLevels=S.groupLevels||{}; S.groupLevels[p.id]=lv;
-    const L=lockOn(), lvl=id=>(byId(id)||{}).level||2;
+    const L=lockOn(), LM=levMap(), lvl=id=>LM.get(id)||2;
     const mem=i=>(L?L.groups[i]:S.groups[i]).filter(id=>S.present[id]&&byId(id)&&id!==p.id);
     const mean=i=>{ const g=mem(i); return g.length?g.reduce((a,id)=>a+lvl(id),0)/g.length:0; };
     const rank=S.groups.map((g,i)=>i).filter(i=>!L||L.used.includes(i)).sort((a,b)=>mean(b)-mean(a)||a-b);   /* svakeste gruppe først */
@@ -1371,7 +1419,7 @@ let effFrom={}, lockAdded=false;
 const lockOn=()=>{ const L=S.lock; return L&&S.groups&&L.day===S.presentDay&&Array.isArray(L.groups)&&L.groups.length===S.groups.length&&Array.isArray(L.used)&&L.used.length?L:null; };
 function todayGroups(){
   if(!S.groups) return null;
-  const lvl=id=>(byId(id)||{}).level||2, mean=ids=>ids.length?ids.reduce((a,id)=>a+lvl(id),0)/ids.length:2;
+  const lvl=glFn(), mean=ids=>ids.length?ids.reduce((a,id)=>a+lvl(id),0)/ids.length:2;
   const L=lockOn();
   if(L){
     /* Låst: gruppene står som de ble ropt opp. Den som kommer senere, havner i gruppen som passer best
@@ -1528,13 +1576,15 @@ function autoAssign(){
   /* Flere grupper trengs: legg til tomme grupper. De som allerede er i en gruppe, blir der de er. */
   while(S.groups.length<want){ S.groups.push([]); added++; }
   const strict=S.settings.mix==='strict', wLvl=strict?4:1.5;
+  if(Array.isArray(S.groupRank)) while(S.groupRank.length<S.groups.length) S.groupRank.push(S.groupRank.length+1);   /* v106 (f106): nye grupper sist */
+  const LM=levMap(), LV=x=>LM.get(x.id)||2;
   const pw=pairWeights(false); const names=[];
-  un.sort((a,b)=>a.level-b.level||Math.random()-0.5).forEach(p=>{
+  un.sort((a,b)=>LV(a)-LV(b)||Math.random()-0.5).forEach(p=>{
     const min=Math.min(...S.groups.map(g=>g.length));
     let best=0,bestScore=Infinity;
     S.groups.forEach((g,gi)=>{
-      const ps=g.map(byId); const mean=ps.length?ps.reduce((a,x)=>a+x.level,0)/ps.length:p.level;
-      let sc=wLvl*(p.level-mean)**2 + 2.5*(g.length-min);
+      const ps=g.map(byId); const mean=ps.length?ps.reduce((a,x)=>a+LV(x),0)/ps.length:LV(p);
+      let sc=wLvl*(LV(p)-mean)**2 + 2.5*(g.length-min);
       g.forEach(id=>{sc+=pw.get(p.id<id?p.id+'|'+id:id+'|'+p.id)||0;});
       sc+=Math.random()*0.01;
       if(sc<bestScore){bestScore=sc;best=gi;}
@@ -1547,8 +1597,8 @@ function autoAssign(){
     const L=S.groups.map(g=>g.length), mx=Math.max(...L), mn=Math.min(...L);
     if(!(mx>MAX_GROUP||(mn<MIN_GROUP&&mx-mn>1))) break;
     const from=S.groups[L.indexOf(mx)], to=S.groups[L.indexOf(mn)];
-    const tm=to.length?to.map(byId).reduce((a,x)=>a+x.level,0)/to.length:byId(from[0]).level;
-    const fresh=new Set(un.map(p=>p.id)); let bi=0,bd=Infinity; from.forEach((id,ix)=>{const d=Math.abs(byId(id).level-tm)+(fresh.has(id)?0:10);if(d<bd){bd=d;bi=ix;}});
+    const tm=to.length?to.map(byId).reduce((a,x)=>a+LV(x),0)/to.length:LV(byId(from[0]));
+    const fresh=new Set(un.map(p=>p.id)); let bi=0,bd=Infinity; from.forEach((id,ix)=>{const d=Math.abs(LV(byId(id))-tm)+(fresh.has(id)?0:10);if(d<bd){bd=d;bi=ix;}});
     to.push(from.splice(bi,1)[0]); moved++;
   }
   sel=null; manual=false; save(); rerender();
@@ -1649,7 +1699,7 @@ function makeTeams(includeCurrent){
 }
 /* Jevne lag av en liste spillere (v98, internkamper). Samme vurdering som «Lag lagene». */
 function evenTeams(ids,G){
-  const ps=ids.map(byId).filter(Boolean), n=ps.length; if(!n) return []; G=Math.max(1,Math.min(G,n));
+  const ps=withLev(ids.map(byId).filter(Boolean)), n=ps.length; if(!n) return []; G=Math.max(1,Math.min(G,n));
   const pw=teamPairWeights(false), avg=ps.reduce((a,p)=>a+p.level,0)/n, on=new Set(ids);
   const kids=new Set((S.teams.coaches||[]).map(c=>c.child).filter(id=>id&&on.has(id))), mK=kids.size/G;
   const keyOf=l=>Number.isInteger(l)?l+(Math.random()*2-1)*0.3:l+(Math.random()-0.5);
@@ -2319,7 +2369,7 @@ function renderWheel(){
   /* v105 (f102): påminnelse om ny lagkode ved sesongstart (uke 51–4 før vårsesongen, uke 32–37 før høstsesongen) */
   { const W=wkOf(todayStr()), y=W.y, w=W.w, key=w>=30&&w<=40?y+'-h':(w>=50?(y+1)+'-v':y+'-v');
     if((w>=51||w<=4||(w>=32&&w<=37))&&((S.settings||{}).codeSeason!==key))
-      h=`<div class="note" id="whCode"><b>Sesongstart: ny lagkode.</b> Bytt lagkoden, så trenere som har sluttet, ikke kommer inn i appen. Lagkoden byttes sammen med Claude (laget flyttes til den nye koden). Gi så den nye koden til trenerne som er med videre.<div class="row" style="margin-top:8px"><button type="button" class="btn small" id="whCodeDone">Gjort</button></div></div>`+h; }
+      h=`<div class="note" id="whCode"><b>Sesongstart: ny lagkode.</b> Bytt lagkoden under «Innstillinger» → «Bytt lagkode», så trenere som har sluttet, ikke kommer inn i appen. Gi så den nye koden til trenerne som er med videre.<div class="row" style="margin-top:8px"><button type="button" class="btn small" id="whCodeDone">Gjort</button></div></div>`+h; }
   $('whNow').innerHTML=h;
   if($('whCodeDone')) $('whCodeDone').onclick=()=>{ const W=wkOf(todayStr()), y=W.y, w=W.w; S.settings.codeSeason=w>=30&&w<=40?y+'-h':(w>=50?(y+1)+'-v':y+'-v'); save(); renderWheel(); };
 
@@ -3048,7 +3098,7 @@ function stGameViews(P,stSvg){
    Krever at gruppene er laget i dag. Lag 1 har vest, lag 2 er uten – da trengs bare én vestfarge. */
 function gameTeams(P){
   const VRg=P.mode==='variasjon', G=VRg?(P.intern&&P.intern.locked?[NX_ENV.presentIds()]:null):NX_ENV.groups(); if(P.mode==='fire'||!(P.sz.real||VRg)||!G||!P.pitchN) return '';
-  const lv=id=>Number((byId(id)||{}).level)||2, nm={}; const all=[].concat(...G);
+  const lv=glFn(), nm={}; const all=[].concat(...G);   /* v107: f106 gruppenivå også i variasjonens spill */
   const sn=shortNames((typeof NX_ENV.players==='function'?NX_ENV.players():all.map(byId)).filter(Boolean));
   all.forEach(id=>{const p=byId(id); nm[id]=p?(sn[p.id]||p.name):'';});
   const ids=[].concat(...G.map((g,gi)=>g.map(id=>({id,gi})))).sort((a,b)=>lv(a.id)-lv(b.id)||a.gi-b.gi||nm[a.id].localeCompare(nm[b.id],'nb'));
@@ -3462,7 +3512,7 @@ function render(){
     return `<div class="note"><b>Feltene blir for små på ${esc(fieldLabel(f))}.</b> ${who} blir under halvparten av anbefalt størrelse (det minste: ${Math.round(worst.f.w)} × ${Math.round(worst.f.h)} m i stedet for ${worst.r[0]} × ${worst.r[1]} m). Øvelsene fungerer dårlig så trangt. ${tip}.</div>`; })();
   /* Felles øvelser: den sterkeste gruppa (lavest nivåsnitt) bruker «Vanskeligere», den svakeste «Enklere». */
   const variant=(()=>{ const G=NX_ENV.groups(); if(!P.felles||!G||G.length<3) return [];
-    const avg=G.map(g=>{const l=g.map(id=>Number((byId(id)||{}).level)).filter(x=>x>0);return l.length?l.reduce((a,b)=>a+b,0)/l.length:2;});
+    const gl=glFn(), avg=G.map(g=>{const l=g.map(gl);return l.length?l.reduce((a,b)=>a+b,0)/l.length:2;});
     const lo=Math.min(...avg), hi=Math.max(...avg); if(hi-lo<0.25) return [];
     return avg.map(a=>a===lo?'Vanskeligere':a===hi?'Enklere':''); })();
   const relist=P.felles?P.picks.map((e,i)=>{const bib=P.sz.real?BIBS[i%BIBS.length]:null;
@@ -3670,7 +3720,7 @@ function vrPlan(P){
 function vrLock(P,g){
   const V=P.vr, pres=NX_ENV.presentIds(), grp=V.grp==='ingen'?'ingen':(g==='niva'||g==='bland'?g:V.grp); let teams=[];
   if(grp!=='ingen'&&pres.length){ const T=Math.min(vrN(V,pres.length),pres.length); let split;
-    if(grp==='niva'){ const lv=id=>Number((byId(id)||{}).level)||2;
+    if(grp==='niva'){ const LM=NX_ENV.levMap?NX_ENV.levMap():new Map(), lv=id=>LM.get(id)||Number((byId(id)||{}).level)||2;   /* v107: f106 */
       const s=pres.slice().sort((a,b)=>lv(a)-lv(b)||String((byId(a)||{}).name).localeCompare(String((byId(b)||{}).name),'nb'));
       split=[]; let k=0; for(let q=0;q<T;q++){ const n=Math.floor(s.length/T)+(q<s.length%T?1:0); split.push(s.slice(k,k+n)); k+=n; } }
     else split=NX_ENV.evenTeams(pres,T);
@@ -3887,12 +3937,13 @@ function ikLock(g){
   else {
     const T=Math.min(ikTn(cfg,pres.length,P),Math.max(1,pres.length));
     let split;
-    if(cfg.src==='niva'||cfg.src==='auto'){ const s=pres.slice().sort((a,b)=>((byId(a)||{}).level||2)-((byId(b)||{}).level||2)||String((byId(a)||{}).name).localeCompare(String((byId(b)||{}).name),'nb'));
+    if(cfg.src==='niva'||cfg.src==='auto'){ const LM=NX_ENV.levMap?NX_ENV.levMap():new Map(), lv=id=>LM.get(id)||Number((byId(id)||{}).level)||2;
+      const s=pres.slice().sort((a,b)=>lv(a)-lv(b)||String((byId(a)||{}).name).localeCompare(String((byId(b)||{}).name),'nb'));
       /* v103: delt i par (sterkest først). Hvert par deles likt i to lag (slangefordeling på nivå), så nivå 1 spiller mot nivå 1. */
       const Pn=Math.max(1,Math.floor(T/2)); split=[]; let k=0;
       for(let q=0;q<Pn;q++){ const n=Math.floor(s.length/Pn)+(q<s.length%Pn?1:0), ch=s.slice(k,k+n); k+=n;
         /* to og to (best først): den beste av de to går til laget som er svakest nå, så lagene blir like sterke */
-        const a=[],b=[]; let sa=0,sb=0; const lv=id=>Number((byId(id)||{}).level)||2;
+        const a=[],b=[]; let sa=0,sb=0;
         for(let i=0;i<ch.length;i+=2){ const x=ch[i], y=ch[i+1];
           if(y===undefined){ if(sa>=sb){ a.push(x); sa+=lv(x); } else { b.push(x); sb+=lv(x); } break; }
           if(sa>=sb){ a.push(x); b.push(y); sa+=lv(x); sb+=lv(y); } else { b.push(x); a.push(y); sb+=lv(x); sa+=lv(y); } }
@@ -4297,6 +4348,7 @@ const NX_ENV={
   entryLabel:e=>entryLabel(e),
   coachesIn:ids=>coachesIn(ids),
   evenTeams:(ids,G)=>evenTeams(ids,G),
+  levMap:()=>levMap(),   /* v106 (f106) */
   clock:()=>S.clock||null,
   setClock:fn=>{ if(!CANS) return; S.clock=fn(S.clock?JSON.parse(JSON.stringify(S.clock)):null); save(); render(); },
   setPlace:(k,fn)=>{ if(!CAN) return; if(!S.wheel||typeof S.wheel!=='object') S.wheel={themes:{}}; if(!S.wheel.place) S.wheel.place={};
@@ -4647,6 +4699,62 @@ async function adminLogin(){
 }
 async function adminLogout(){ try{localStorage.removeItem('g2018-admin');}catch(e){} try{ await initFirebase(); await FB.auth.signOut(); }catch(e){} location.reload(); }
 
+/* ---------- v106 (f105): bytt lagkode i appen (administrator) ----------
+   Hele laget kopieres fra lag/<gammel>/ til lag/<ny>/ (team/main sist, så det nye laget «finnes» først når alt er kopiert),
+   kopien leses tilbake fra serveren og sammenlignes, og så slettes det gamle. team/main under den gamle koden blir et
+   «flyttet»-merke uten personopplysninger, så telefoner med gammel kode får beskjed i stedet for en tom app. */
+const TEAM_DOCS=['meta/usage','admin/levels','session/current','team/main'];
+const MOVED_JSON='{"moved":true}', MOVED_MSG='Lagkoden er byttet. Få den nye av hovedtreneren.';
+const canon=v=>v&&typeof v==='object'?(Array.isArray(v)?'['+v.map(canon).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}'):JSON.stringify(v);
+const seasonKey=()=>{ const W=wkOf(todayStr()), y=W.y, w=W.w; return w>=30&&w<=40?y+'-h':(w>=50?(y+1)+'-v':y+'-v'); };
+async function moveTeam(fs,oldK,newK,step){
+  const d=p=>fs.doc('lag/'+p), denied=e=>!!(e&&e.code==='permission-denied');
+  step('Sjekker den nye koden …');
+  if((await d(newK+'/team/main').get({source:'server'})).exists) throw new Error('Det finnes allerede et lag med den koden. Velg en annen kode.');
+  step('Leser laget …'); const got={};
+  for(const p of TEAM_DOCS){
+    try{ const s=await d(oldK+'/'+p).get({source:'server'}); if(s.exists) got[p]=s.data(); }
+    catch(e){ if(p==='team/main'||p==='session/current'||!denied(e)) throw e; }   /* meta og admin kan mangle tilgang med gamle regler */
+  }
+  const tm=got['team/main']; if(!tm||tm.json===MOVED_JSON) throw new Error('Fant ikke laget under den gamle koden.');
+  { const m=JSON.parse(tm.json); m.settings=m.settings||{}; m.settings.codeSeason=seasonKey(); got['team/main']={json:JSON.stringify(m)}; }
+  const done=[];
+  try{
+    step('Kopierer laget til den nye koden …');
+    for(const p of TEAM_DOCS) if(got[p]){ await d(newK+'/'+p).set(got[p]); done.push(p); }
+    step('Sammenligner kopien med originalen …');
+    for(const p of TEAM_DOCS) if(got[p]){ const s=await d(newK+'/'+p).get({source:'server'});
+      if(!s.exists||canon(s.data())!==canon(got[p])) throw new Error('Kopien ble ikke lik originalen. Ingenting er slettet – prøv igjen.'); }
+  }catch(e){
+    for(const p of done.reverse()){ try{ await d(newK+'/'+p).delete(); }catch(x){} }   /* rydd bort en halv kopi */
+    throw e;
+  }
+  step('Sletter laget under den gamle koden …');
+  await d(oldK+'/team/main').set({json:MOVED_JSON});
+  for(const p of TEAM_DOCS) if(p!=='team/main'&&got[p]){ try{ await d(oldK+'/'+p).delete(); }catch(e){ if(!denied(e)) throw e; } }
+}
+/* Telefoner med gammel kode: glem koden og vis beskjeden. */
+function movedOut(){ try{localStorage.removeItem(LS_CODE);}catch(e){} showLock(MOVED_MSG); }
+let codeArm=null;
+async function flushNow(){ clearTimeout(saveTimer); if(dirty) await flushShared(); for(let i=0;i<40&&writing;i++) await new Promise(r=>setTimeout(r,100)); }
+$('codeBtn').onclick=async()=>{
+  const v=$('newCode').value.trim(), n=normCode(v), msg=$('codeMsg'), say=(t,c)=>{ msg.innerHTML=`<div class="${c||'hint'}">${t}</div>`; };
+  const btn=$('codeBtn'), reset=()=>{ codeArm=null; btn.disabled=false; btn.textContent='Bytt lagkode'; };
+  if(MODE!=='shared'||!FB||!CUR_KEY||!CAN){ say('Lagkoden kan bare byttes i appen, av administrator. Her flyttes ingenting.','note'); return; }
+  if(n.split('-').filter(Boolean).length<3||n.length<12){ say('Bruk minst tre ord, for eksempel tre ord med mellomrom.','note'); return; }
+  const k=await teamKey(v); if(k===CUR_KEY){ say('Det er den samme koden som nå.','note'); return; }
+  if(codeArm!==n){ codeArm=n; btn.textContent='Trykk igjen for å bytte til «'+v+'»'; say('Skriv ned den nye koden før du trykker. Den står ingen andre steder.');
+    setTimeout(()=>{ if(codeArm===n) reset(); },8000); return; }
+  codeArm=null; btn.disabled=true; btn.textContent='Bytter lagkoden …';
+  try{
+    await flushNow(); teamMoving=true;
+    await moveTeam(FB.fs,CUR_KEY,k,t=>say(t));
+    try{ localStorage.setItem(LS_CODE,v); }catch(e){}
+    say('<b>Ferdig.</b> Laget er flyttet til den nye koden, og det gamle er slettet. Del den nye koden i trenerchatten. Appen åpnes på nytt …','ok');
+    setTimeout(()=>location.reload(),3000);
+  }catch(e){ teamMoving=false; say('Lagkoden ble ikke byttet. '+esc((e&&e.message)||e),'note'); reset(); }
+};
+
 let pendingCreate=null;
 async function connect(code,quiet){
   $('createBox').classList.add('hidden');
@@ -4658,9 +4766,12 @@ async function connect(code,quiet){
   const owner=isAdminUser(user);
   REF=wrapDoc(FB.fs.doc(`lag/${key}/team/main`)); REFS=wrapDoc(FB.fs.doc(`lag/${key}/session/current`));
   USAGE=FB.fs.doc(`lag/${key}/meta/usage`); bumpUsage('opens');
-  let exists=null;
-  try{ exists=!!(await REF.get()); }
+  LEVELS=owner?wrapDoc(FB.fs.doc(`lag/${key}/admin/levels`)):null;   /* v106 (f106): bare administrator */
+  CUR_KEY=key;
+  let exists=null, d0=null;
+  try{ d0=await REF.get(); exists=!!d0; }
   catch(e){ exists=null; }
+  if(d0&&d0.moved){ movedOut(); return; }   /* v106 (f105): laget er flyttet til en ny kode */
   if(exists===false && !owner){ try{localStorage.removeItem(LS_CODE);}catch(e){} showLock('Fant ikke laget. Sjekk lagkoden og prøv igjen.'); return; }
   if(exists===false && owner && !quiet){ showLock(''); pendingCreate=code; $('createMsg').textContent='Det finnes ikke noe lag med koden «'+code+'» ennå. Vil du opprette det? Trenerne bruker den samme koden for å komme inn.'; $('createBox').classList.remove('hidden'); return; }
   if(exists===null && !quiet){ try{localStorage.removeItem(LS_CODE);}catch(e){} showLock('Fikk ikke åpnet laget. Sjekk lagkoden og nettet.'); return; }
@@ -4678,6 +4789,14 @@ function startShared(owner){
   MODE='shared'; CAN=owner; CANS=true;
   S=owner?(loadLocal()||emptyState()):emptyState(); if(S.sample) S=emptyState();
   let first=true, sessStarted=false;
+  /* v106 (f106): administrator henter nivåene. Gamle regler (ingen tilgang): alt blir som før, nivåene står i team/main. */
+  if(owner&&LEVELS) LEVELS.get().then(d=>{
+    LVL_LOADED=true;
+    if(d){ LVL={levels:d.levels||{},groupLevels:d.groupLevels||null}; lastL=JSON.stringify(d); LVL_OK=true;
+      S.players.forEach(p=>{ if(!(Number(p.level)>0)&&LVL.levels[p.id]!=null) p.level=LVL.levels[p.id]; });
+      if(LVL.groupLevels) S.groupLevels=LVL.groupLevels; }
+    lvlSync(); render();
+  }).catch(()=>{ LVL_LOADED=false; LVL_OK=false; });
   const lostConn=e=>flash('Mistet forbindelsen til lagringen. Last siden på nytt.'+(e&&e.code==='permission-denied'?' (ingen tilgang)':''),'note');
   function startSession(){
     if(sessStarted) return; sessStarted=true;
@@ -4694,10 +4813,12 @@ function startShared(owner){
       const cur=JSON.parse(JSON.stringify(data)); delete cur.updatedAt;
       if(DEMO){ DEMO.sess=cur; return; }
       SESS=cur; applySess(cur); lastS=JSON.stringify(sessPart()); if(CAN) saveLocal(); render();
+      if(ensureRank()) setTimeout(save,0);   /* v106 (f106) */
     },lostConn);
   }
   REF.onSnapshot(snap=>{
     const data=snap.exists?snap.data():null;
+    if(data&&data.moved){ if(!teamMoving) movedOut(); return; }   /* v106 (f105): lagkoden er byttet mens appen var åpen */
     if(first){
       if(snap.metadata.fromCache && !snap.exists) return;
       first=false;
@@ -4711,10 +4832,15 @@ function startShared(owner){
     if(CAN && (dirty || writing || snap.metadata.hasPendingWrites)) { startSession(); return; }
     const cur=JSON.parse(JSON.stringify(data)); delete cur.updatedAt;
     if(!validState(cur)) { startSession(); return; }
+    /* v106 (f106): nivåene kommer fra admin/levels (eller det telefonen har fra før) */
+    if(CAN){ const old=new Map(S.players.map(p=>[p.id,p.level])); mainHadLevels=cur.players.some(p=>p.level!=null);
+      cur.players.forEach(p=>{ if(!(Number(p.level)>0)){ const l=(LVL.levels&&LVL.levels[p.id]!=null)?LVL.levels[p.id]:old.get(p.id); if(l!=null) p.level=l; } }); }
+    cur.groupRank=S.groupRank||null;
     cur.lock=S.lock||null; cur.venue=S.venue||null; cur.groupLevels=S.groupLevels||null; cur.presentDay=S.presentDay||null; cur.lead=S.lead||null; cur.coachPresent=S.coachPresent||{}; cur.coachHomes=S.coachHomes||null; cur.present=S.present||{}; cur.groups=S.groups||null; cur.history=Array.isArray(S.history)?S.history:[];
     cur.added=S.added||[]; cur.clock=S.clock||null; cur.intern=S.intern||null; cur.stats=S.stats||[];
     if(DEMO){ DEMO.main=cur; startSession(); return; }
     S=cur; mergeAdded(); lastM=JSON.stringify(mainPart()); if(CAN) saveLocal(); render(); startSession();
+    mainSeen=true; lvlSync();   /* v106 (f106): ta nivåene ut av team/main */
   },lostConn);
   render();
 }
