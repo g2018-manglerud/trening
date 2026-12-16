@@ -128,8 +128,6 @@ svg[aria-label^="Baneoversikt"] text{pointer-events:none}
 .ikctl{display:flex;flex-direction:column;gap:8px;padding:10px 0 4px}
 .ikh{margin:4px 0 8px;font-size:22px}
 /* v106 (f107): Variasjonstrening */
-.vr-done{display:flex;flex-direction:column;gap:8px;width:100%}
-.vr-done .row .btn{flex:1}
 .vr-fast{background:var(--now-bg);color:var(--now-ink);border-radius:10px;padding:10px 12px;font-size:15px;line-height:1.4;margin:6px 0}
 .vr-lab{display:block;margin:10px 0 4px;font-size:15px}
 .vr-txt{white-space:pre-wrap;font-size:15px;line-height:1.45;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
@@ -1106,6 +1104,17 @@ function renderAttendance(){
 /* Internkamper i dag (v98) */
 function ikMode(){ try{ const P=NX.plan(); return (P.mode==='intern'||P.mode==='variasjon')&&P.w.date===S.presentDay; }catch(e){ return false; } }
 function ikOn(){ try{ const P=NX.plan(); return (P.mode==='intern'||P.mode==='variasjon')&&P.intern.locked; }catch(e){ return false; } }
+/* v106 (f107): Variasjonstrening – når oppropet er ferdig, velger den som tar oppropet blandet eller etter nivå (forhåndsvalget står først) */
+function vrAsk(VR,n){
+  const old=$('vrSheet'); if(old) old.remove();
+  const T=Math.min(n,VR.n||Math.max(2,Math.min(6,Math.round(Math.max(n,2)/8)))), first=VR.grp==='niva'?'niva':'bland', other=first==='niva'?'bland':'niva';
+  const lab={bland:'Blandet',niva:'Etter nivå'};
+  const o=document.createElement('div'); o.id='vrSheet'; o.className='sheet'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.setAttribute('aria-labelledby','vrQ');
+  o.innerHTML=`<div class="sheet-box"><div class="sheet-name" id="vrQ">Blandet eller etter nivå?</div><div class="hint">${n} spillere i ${T} grupper. Blandet gir like sterke grupper. Etter nivå samler spillere på samme nivå.</div>
+    <button type="button" class="btn primary" data-vg="${first}">${lab[first]}</button><button type="button" class="btn" data-vg="${other}">${lab[other]}</button><button type="button" class="linkbtn" data-vg="">Avbryt</button></div>`;
+  o.onclick=ev=>{ const x=ev.target.closest('[data-vg]'); if(!x) return; o.remove(); if(!x.dataset.vg) return; NX.internLock(x.dataset.vg); confirmKey=null; render(); openCall(0,'i'); };
+  document.body.appendChild(o); o.querySelector('[data-vg]').focus();
+}
 /* v106 (f107): Variasjonstrening i dag – oppsettet, ellers null */
 function vrMode(){ try{ const P=NX.plan(); return P.mode==='variasjon'&&P.w.date===S.presentDay?P.vr:null; }catch(e){ return null; } }
 const ikName=n=>String(n).trim().split(/\s+/).pop();
@@ -1163,14 +1172,7 @@ function renderRoll(){
   if(IK){ /* internkamper (v98) */
     if(!IKon){ const b=document.createElement('button'); b.type='button'; b.className='btn primary donebtn'; b.id='rollDoneBtn';
       b.textContent=VR?(VR.grp==='ingen'?`Ferdig (${n} spillere)`:`Ferdig – del inn i grupper (${n} spillere)`):`Ferdig – del inn i lag (${n} spillere)`; b.disabled=n===0;
-      b.onclick=()=>{ NX.internLock(); confirmKey=null; render(); if(!VR||VR.grp!=='ingen') openCall(0,'i'); };
-      /* v106 (f107): Variasjonstrening – den som tar oppropet velger blandet eller etter nivå (det som er valgt i «Dagens økt» står først) */
-      if(VR&&VR.grp!=='ingen'){ const w=document.createElement('div'); w.className='vr-done'; w.id='rollDoneBtn';
-        w.innerHTML=`<div class="hint"><b>Ferdig (${n} spillere)?</b> Hvordan skal gruppene være?</div><div class="row" style="gap:8px"></div>`;
-        const row=w.querySelector('.row'); [VR.grp,VR.grp==='niva'?'bland':'niva'].forEach((g,i)=>{ const x=document.createElement('button'); x.type='button'; x.className='btn'+(i?'':' primary'); x.dataset.vg=g;
-          x.textContent=g==='niva'?'Etter nivå':'Blandet'; x.disabled=n===0; x.onclick=()=>{ NX.internLock(g); confirmKey=null; render(); openCall(0,'i'); }; row.appendChild(x); });
-        d.appendChild(w); }
-      else d.appendChild(b); }
+      b.onclick=()=>{ if(VR&&VR.grp!=='ingen') return vrAsk(VR,n); NX.internLock(); confirmKey=null; render(); if(!VR||VR.grp!=='ingen') openCall(0,'i'); }; d.appendChild(b); }
     else { const o=document.createElement('div'); o.className='ok'; const none=VR&&VR.grp==='ingen';
       o.innerHTML=none?'<b>✓ Oppropet er ferdig for i dag.</b> ':VR?'<b>✓ Gruppene er delt inn for i dag.</b> ':'<b>✓ Lagene er delt inn for i dag.</b> ';
       if(!none){ const g=document.createElement('button'); g.type='button'; g.className='btn small primary'; g.textContent=VR?'Vis gruppene':'Vis lagene'; g.onclick=()=>openCall(0,'i');
