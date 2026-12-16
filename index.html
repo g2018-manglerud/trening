@@ -2449,7 +2449,9 @@ function sizing(){
 function plan(){ const P=planBase(); const fo=(NX_ENV.wheelState().formats||{})[P.w.date];
   if(fo==='intern'&&!P.testMode&&!DEMO){   /* «Slik gjør du»-øvingen viser det vanlige formatet */ P.mode='intern'; P.fmtAuto=false; P.rig=5; P.intern=ikPlan(P); P.stMin=P.intern.len; }
   if(fo==='variasjon'&&!P.testMode&&!DEMO){   /* v106 (f107) */ P.mode='variasjon'; P.fmtAuto=false; P.rig=5; P.vr=vrCfg(P.w); P.intern=vrPlan(P);
-    P.vrDrk=P.vr.spill?3:0; P.vrA=Math.max(5,P.total-P.rig-(P.vr.spill?P.vr.spill+P.vrDrk:0)); P.stMin=P.vrA; }
+    P.vrDrk=P.vr.spill?3:0; P.vrA=Math.max(5,P.total-P.rig-(P.vr.spill?P.vr.spill+P.vrDrk:0)); P.stMin=P.vrA;
+    /* Baner i spillet: automatisk (som vanlig) eller valgt (1–4) */
+    P.vrAutoPit=P.pitches; if(P.vr.baner){ const k=P.vr.baner, n=P.sz.n, pb=Math.floor(n/k), pr=n%k; P.pitches=k; P.pitchSizes=Array.from({length:k},(_,i)=>pb+(i<pr?1:0)); } }
   return P; }
 function planBase(){
   const w=when(), sz=sizing(), set=NX_ENV.settings();
@@ -3635,14 +3637,14 @@ function teamCall(){
 function whereOf(k){ const P=plan(); const CP=P._cp||(P._cp=coachPlan(P)); return {felles:!!P.felles,st:k+1,coach:(CP.byStation||[])[k]||null}; }
 /* ---------- Variasjonstrening (v106, f107) ----------
    Et eget format for én dato, når vi med vilje gjør noe annet enn planen. Ingen stasjoner, kart eller kjeglepakker.
-   Oppsettet lagres per dato i årshjulet: wheel.varia[dato] = {text, grp: ingen|bland|niva, n (2–6, tom = auto), spill (0/15/20/30)}.
+   Oppsettet lagres per dato i årshjulet: wheel.varia[dato] = {text, grp: ingen|bland|niva, n (2–6, tom = auto), spill (0/15/20/30), baner (1–4, tom = auto)}.
    Gruppene lages i oppropet og ligger i økta som internkamper: S.intern = {day, src:'v-'+grp, teams:[{name,ids}], late}. */
 const VR_FAST='I dag går vi utenfor det faste opplegget. Forandring fryder – barna skal få leke, prøve noe nytt og være kreative. Ikke sett opp stasjonene.';
 const VR_GRP=[['ingen','Ingen'],['bland','Blandet'],['niva','Etter nivå']];
 const vrAutoN=n=>Math.max(2,Math.min(6,Math.round(Math.max(n,2)/8)));   /* ca. 8 per gruppe */
 const vrN=(V,n)=>V.n||vrAutoN(n);
 function vrCfg(w){ const c=((NX_ENV.wheelState().varia||{})[w.date])||{};
-  return {text:typeof c.text==='string'?c.text:'',grp:VR_GRP.some(x=>x[0]===c.grp)?c.grp:'bland',n:[2,3,4,5,6].includes(Number(c.n))?Number(c.n):null,spill:[15,20,30].includes(Number(c.spill))?Number(c.spill):0}; }
+  return {text:typeof c.text==='string'?c.text:'',grp:VR_GRP.some(x=>x[0]===c.grp)?c.grp:'bland',n:[2,3,4,5,6].includes(Number(c.n))?Number(c.n):null,spill:[15,20,30].includes(Number(c.spill))?Number(c.spill):0,baner:[1,2,3,4].includes(Number(c.baner))?Number(c.baner):null}; }
 function vrPlan(P){
   const S0=NX_ENV.intern(), w=P.w, locked=!!(S0&&S0.day===w.date&&/^v-/.test(String(S0.src))&&Array.isArray(S0.teams));
   const teams=locked?S0.teams.map(t=>({name:t.name,ids:t.ids.slice()})):[];
@@ -3669,7 +3671,8 @@ function renderVaria(P,head){
     <div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Grupper:</b></span>${seg('vrGrp',VR_GRP,V.grp)}</div>
     ${V.grp!=='ingen'?`<div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Antall grupper:</b></span>${seg('vrN',[['','Auto ('+vrAutoN(npres)+')'],['2','2'],['3','3'],['4','4'],['5','5'],['6','6']],V.n||'')}</div>`:''}
     <div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Spill til slutt:</b></span>${seg('vrSp',[['0','Av'],['15','15 min'],['20','20 min'],['30','30 min']],V.spill)}</div>
-    <span class="hint">${V.grp==='ingen'?'Ingen grupper: oppropet er bare oppmøte.':V.grp==='niva'?'Gruppene lages etter nivå når oppropet er ferdig, så spillere på samme nivå er sammen.':'Like sterke, blandede grupper lages når oppropet er ferdig.'}${V.spill?' Spillet til slutt bruker appens vanlige lag og baner.':''}${I.locked&&V.grp!=='ingen'?' Endrer du gruppene, må de deles inn på nytt i oppropet.':''}</span></div>`:'';
+    ${V.spill?`<div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Baner i spillet:</b></span>${seg('vrPit',[['','Auto ('+P.vrAutoPit+')'],['1','1'],['2','2'],['3','3'],['4','4']],V.baner||'')}</div>`:''}
+    <span class="hint">${V.grp==='ingen'?'Ingen grupper: oppropet er bare oppmøte.':V.grp==='niva'?'Gruppene lages etter nivå når oppropet er ferdig, så spillere på samme nivå er sammen.':'Like sterke, blandede grupper lages når oppropet er ferdig.'}${V.spill?' Spillet til slutt får egne lag av alle som er her, uavhengig av gruppene.':''}${I.locked&&V.grp!=='ingen'?' Endrer du gruppene, må de deles inn på nytt i oppropet.':''}</span></div>`:'';
   const fast=`<div class="vr-fast"><b>Variasjonstrening.</b> ${esc(VR_FAST)}</div>`;
   const txt=ED?`<label class="vr-lab" for="vrText"><b>Opplegget</b></label><textarea id="vrText" maxlength="3000" rows="7" placeholder="Hva skal dere gjøre? Øvelser, rekkefølge, hvem gjør hva. Ikke skriv barnas navn.">${esc(V.text)}</textarea><div class="hint noprint" id="vrSaved">Lagres når du trykker utenfor feltet. Trenerne ser teksten i appen.</div>`
     :V.text.trim()?`<div class="vr-lab"><b>Opplegget</b></div><div class="vr-txt">${esc(V.text)}</div>`:`<div class="hint">Hovedtreneren har ikke skrevet opplegget ennå.</div>`;
@@ -3704,6 +3707,7 @@ function renderVaria(P,head){
   document.querySelectorAll('#vrGrp button').forEach(b=>b.onclick=()=>setV(c=>{ c.grp=b.dataset.v; }));
   document.querySelectorAll('#vrN button').forEach(b=>b.onclick=()=>setV(c=>{ if(b.dataset.v) c.n=Number(b.dataset.v); else delete c.n; }));
   document.querySelectorAll('#vrSp button').forEach(b=>b.onclick=()=>setV(c=>{ const v=Number(b.dataset.v); if(v) c.spill=v; else delete c.spill; },true));
+  document.querySelectorAll('#vrPit button').forEach(b=>b.onclick=()=>setV(c=>{ if(b.dataset.v) c.baner=Number(b.dataset.v); else delete c.baner; },true));
   const ta=$('vrText'); if(ta) ta.onchange=()=>{ const v=ta.value.slice(0,3000); NX_ENV.setVaria(w.date,c=>{ if(v.trim()) c.text=v; else delete c.text; },{keep:true,quiet:true}); const s=$('vrSaved'); if(s) s.textContent='Lagret ✓ Trenerne ser teksten i appen.'; };
   if($('vrCallBtn')) $('vrCallBtn').onclick=()=>NX_ENV.openCall('i');
   document.querySelectorAll('#sessCards .nx-tcall').forEach(b=>b.onclick=()=>NX_ENV.openCall('l'));
