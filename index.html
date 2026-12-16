@@ -128,6 +128,8 @@ svg[aria-label^="Baneoversikt"] text{pointer-events:none}
 .ikctl{display:flex;flex-direction:column;gap:8px;padding:10px 0 4px}
 .ikh{margin:4px 0 8px;font-size:22px}
 /* v106 (f107): Variasjonstrening */
+.vr-done{display:flex;flex-direction:column;gap:8px;width:100%}
+.vr-done .row .btn{flex:1}
 .vr-fast{background:var(--now-bg);color:var(--now-ink);border-radius:10px;padding:10px 12px;font-size:15px;line-height:1.4;margin:6px 0}
 .vr-lab{display:block;margin:10px 0 4px;font-size:15px}
 .vr-txt{white-space:pre-wrap;font-size:15px;line-height:1.45;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
@@ -1161,7 +1163,14 @@ function renderRoll(){
   if(IK){ /* internkamper (v98) */
     if(!IKon){ const b=document.createElement('button'); b.type='button'; b.className='btn primary donebtn'; b.id='rollDoneBtn';
       b.textContent=VR?(VR.grp==='ingen'?`Ferdig (${n} spillere)`:`Ferdig – del inn i grupper (${n} spillere)`):`Ferdig – del inn i lag (${n} spillere)`; b.disabled=n===0;
-      b.onclick=()=>{ NX.internLock(); confirmKey=null; render(); if(!VR||VR.grp!=='ingen') openCall(0,'i'); }; d.appendChild(b); }
+      b.onclick=()=>{ NX.internLock(); confirmKey=null; render(); if(!VR||VR.grp!=='ingen') openCall(0,'i'); };
+      /* v106 (f107): Variasjonstrening – den som tar oppropet velger blandet eller etter nivå (det som er valgt i «Dagens økt» står først) */
+      if(VR&&VR.grp!=='ingen'){ const w=document.createElement('div'); w.className='vr-done'; w.id='rollDoneBtn';
+        w.innerHTML=`<div class="hint"><b>Ferdig (${n} spillere)?</b> Hvordan skal gruppene være?</div><div class="row" style="gap:8px"></div>`;
+        const row=w.querySelector('.row'); [VR.grp,VR.grp==='niva'?'bland':'niva'].forEach((g,i)=>{ const x=document.createElement('button'); x.type='button'; x.className='btn'+(i?'':' primary'); x.dataset.vg=g;
+          x.textContent=g==='niva'?'Etter nivå':'Blandet'; x.disabled=n===0; x.onclick=()=>{ NX.internLock(g); confirmKey=null; render(); openCall(0,'i'); }; row.appendChild(x); });
+        d.appendChild(w); }
+      else d.appendChild(b); }
     else { const o=document.createElement('div'); o.className='ok'; const none=VR&&VR.grp==='ingen';
       o.innerHTML=none?'<b>✓ Oppropet er ferdig for i dag.</b> ':VR?'<b>✓ Gruppene er delt inn for i dag.</b> ':'<b>✓ Lagene er delt inn for i dag.</b> ';
       if(!none){ const g=document.createElement('button'); g.type='button'; g.className='btn small primary'; g.textContent=VR?'Vis gruppene':'Vis lagene'; g.onclick=()=>openCall(0,'i');
@@ -3651,18 +3660,18 @@ function vrPlan(P){
   const S0=NX_ENV.intern(), w=P.w, locked=!!(S0&&S0.day===w.date&&/^v-/.test(String(S0.src))&&Array.isArray(S0.teams));
   const teams=locked?S0.teams.map(t=>({name:t.name,ids:t.ids.slice()})):[];
   teams.forEach(t=>t.on=t.ids.filter(id=>NX_ENV.isPresent(id)&&byId(id)));
-  return {cfg:P.vr,locked,teams,late:locked?(S0.late||[]):[],names:teams.map(t=>t.name),T:teams.length,rounds:[],sits:[],mids:0,pitches:0,loose:[],empty:!locked};
+  return {cfg:P.vr,grp:locked?String(S0.src).slice(2):P.vr.grp,locked,teams,late:locked?(S0.late||[]):[],names:teams.map(t=>t.name),T:teams.length,rounds:[],sits:[],mids:0,pitches:0,loose:[],empty:!locked};
 }
 /* Låser dagens grupper (kalles fra oppropet). Blandet = like sterke grupper; etter nivå = spillerne på samme nivå sammen. */
-function vrLock(P){
-  const V=P.vr, pres=NX_ENV.presentIds(); let teams=[];
-  if(V.grp!=='ingen'&&pres.length){ const T=Math.min(vrN(V,pres.length),pres.length); let split;
-    if(V.grp==='niva'){ const lv=id=>Number((byId(id)||{}).level)||2;
+function vrLock(P,g){
+  const V=P.vr, pres=NX_ENV.presentIds(), grp=V.grp==='ingen'?'ingen':(g==='niva'||g==='bland'?g:V.grp); let teams=[];
+  if(grp!=='ingen'&&pres.length){ const T=Math.min(vrN(V,pres.length),pres.length); let split;
+    if(grp==='niva'){ const lv=id=>Number((byId(id)||{}).level)||2;
       const s=pres.slice().sort((a,b)=>lv(a)-lv(b)||String((byId(a)||{}).name).localeCompare(String((byId(b)||{}).name),'nb'));
       split=[]; let k=0; for(let q=0;q<T;q++){ const n=Math.floor(s.length/T)+(q<s.length%T?1:0); split.push(s.slice(k,k+n)); k+=n; } }
     else split=NX_ENV.evenTeams(pres,T);
     teams=split.map((ids,i)=>({name:IK_COLS[i]||('Gruppe '+(i+1)),ids})); }
-  NX_ENV.setInternS(()=>({day:P.w.date,src:'v-'+V.grp,teams,late:[]}));
+  NX_ENV.setInternS(()=>({day:P.w.date,src:'v-'+grp,teams,late:[]}));
   return true;
 }
 function renderVaria(P,head){
@@ -3675,11 +3684,11 @@ function renderVaria(P,head){
     <div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Spill til slutt:</b></span>${seg('vrSp',[['0','Av'],['15','15 min'],['20','20 min'],['30','30 min']],V.spill)}</div>
     ${V.spill?`<div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Lagene i spillet:</b></span>${seg('vrSpL',[['bland','Blandet'],['niva','Etter nivå']],V.spLag)}</div>`:''}
     ${V.spill?`<div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Baner i spillet:</b></span>${seg('vrPit',[['','Auto ('+P.vrAutoPit+')'],['1','1'],['2','2'],['3','3'],['4','4']],V.baner||'')}</div>`:''}
-    <span class="hint">${V.grp==='ingen'?'Ingen grupper: oppropet er bare oppmøte.':V.grp==='niva'?'Gruppene lages etter nivå når oppropet er ferdig, så spillere på samme nivå er sammen.':'Like sterke, blandede grupper lages når oppropet er ferdig.'}${V.spill?' Spillet til slutt får egne lag av alle som er her, uavhengig av gruppene: «Blandet» gir en blanding av nivåene på hver bane, «Etter nivå» samler de som er på samme nivå på samme bane.':''}${I.locked&&V.grp!=='ingen'?' Endrer du gruppene, må de deles inn på nytt i oppropet.':''}</span></div>`:'';
+    <span class="hint">${V.grp==='ingen'?'Ingen grupper: oppropet er bare oppmøte.':V.grp==='niva'?'Etter nivå er forhåndsvalgt: spillere på samme nivå er sammen. Den som tar oppropet, kan velge blandet i stedet når oppropet er ferdig.':'Blandet er forhåndsvalgt: like sterke grupper. Den som tar oppropet, kan velge etter nivå i stedet når oppropet er ferdig.'}${V.spill?' Spillet til slutt får egne lag av alle som er her, uavhengig av gruppene: «Blandet» gir en blanding av nivåene på hver bane, «Etter nivå» samler de som er på samme nivå på samme bane.':''}${I.locked&&V.grp!=='ingen'?' Endrer du gruppene, må de deles inn på nytt i oppropet.':''}</span></div>`:'';
   const fast=`<div class="vr-fast"><b>Variasjonstrening.</b> ${esc(VR_FAST)}</div>`;
   const txt=ED?`<label class="vr-lab" for="vrText"><b>Opplegget</b></label><textarea id="vrText" maxlength="3000" rows="7" placeholder="Hva skal dere gjøre? Øvelser, rekkefølge, hvem gjør hva. Ikke skriv barnas navn.">${esc(V.text)}</textarea><div class="hint noprint" id="vrSaved">Lagres når du trykker utenfor feltet. Trenerne ser teksten i appen.</div>`
     :V.text.trim()?`<div class="vr-lab"><b>Opplegget</b></div><div class="vr-txt">${esc(V.text)}</div>`:`<div class="hint">Hovedtreneren har ikke skrevet opplegget ennå.</div>`;
-  const info=`<div class="hint">${V.grp==='ingen'?'Ingen grupper':`${nG} grupper, ${V.grp==='niva'?'etter nivå':'blandet'}`}${V.spill?` · spill de siste ${V.spill} min`:''}. Ingen stasjoner, kart eller kjeglepakker i dag.</div>`;
+  const info=`<div class="hint">${V.grp==='ingen'?'Ingen grupper':`${nG} grupper, ${I.grp==='niva'?'etter nivå':'blandet'}${I.locked?'':' (velges når oppropet er ferdig)'}`}${V.spill?` · spill de siste ${V.spill} min`:''}. Ingen stasjoner, kart eller kjeglepakker i dag.</div>`;
   if($('nxClockWrap')) $('nxClockWrap').innerHTML=clockHtml(P);
   /* Teksten man skriver i, beholdes hvis siden tegnes på nytt mens man skriver */
   const ae=document.activeElement, keep=ae&&ae.id==='vrText'?{v:ae.value,a:ae.selectionStart,b:ae.selectionEnd}:null;
@@ -3861,8 +3870,8 @@ function ikPlan(P){
   return {cfg,locked:tm.locked,teams:tm.teams,late:tm.late,entry:tm.entry,empty:!!tm.empty,T,len,R,rounds,names,loose,sit,sit2,sits,mids:sit?(mids>2?mids:sit2?2:sits.length):0,autoMids,A,pitches,fmt};
 }
 /* Låser dagens lag (kalles fra oppropet). */
-function ikLock(){
-  const P=plan(); if(P.mode==='variasjon') return vrLock(P); if(P.mode!=='intern') return false; const cfg=P.intern.cfg, pres=NX_ENV.presentIds();
+function ikLock(g){
+  const P=plan(); if(P.mode==='variasjon') return vrLock(P,g); if(P.mode!=='intern') return false; const cfg=P.intern.cfg, pres=NX_ENV.presentIds();
   let teams;
   if(cfg.src==='lag'&&ikSaved(cfg)){ const e=ikSaved(cfg); teams=e.teams.map((g,i)=>({name:(e.names||[])[i]||('Lag '+(i+1)),ids:g.slice()}));
     /* de som er her, men ikke på noe lag: på laget med færrest til stede */
