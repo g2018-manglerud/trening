@@ -127,6 +127,11 @@ svg[aria-label^="Baneoversikt"] text{pointer-events:none}
 .ikvs{font-weight:700;color:var(--muted)}
 .ikctl{display:flex;flex-direction:column;gap:8px;padding:10px 0 4px}
 .ikh{margin:4px 0 8px;font-size:22px}
+/* v106 (f107): Variasjonstrening */
+.vr-fast{background:var(--now-bg);color:var(--now-ink);border-radius:10px;padding:10px 12px;font-size:15px;line-height:1.4;margin:6px 0}
+.vr-lab{display:block;margin:10px 0 4px;font-size:15px}
+.vr-txt{white-space:pre-wrap;font-size:15px;line-height:1.45;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+#vrText{display:block;width:100%;box-sizing:border-box;min-height:150px;font:inherit;font-size:16px;line-height:1.45;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;resize:vertical}
 .nxclkw{position:sticky;top:6px;z-index:20}
 .nxclkw:empty{display:none}
 .nxclk{background:#17211B;color:#fff;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
@@ -1097,15 +1102,17 @@ function renderAttendance(){
 }
 /* ---------- Opprop (v92): én lang liste. Gruppene vises ikke her, så ingenting flytter seg mens du roper opp. ---------- */
 /* Internkamper i dag (v98) */
-function ikMode(){ try{ const P=NX.plan(); return P.mode==='intern'&&P.w.date===S.presentDay; }catch(e){ return false; } }
-function ikOn(){ try{ const P=NX.plan(); return P.mode==='intern'&&P.intern.locked; }catch(e){ return false; } }
+function ikMode(){ try{ const P=NX.plan(); return (P.mode==='intern'||P.mode==='variasjon')&&P.w.date===S.presentDay; }catch(e){ return false; } }
+function ikOn(){ try{ const P=NX.plan(); return (P.mode==='intern'||P.mode==='variasjon')&&P.intern.locked; }catch(e){ return false; } }
+/* v106 (f107): Variasjonstrening i dag – oppsettet, ellers null */
+function vrMode(){ try{ const P=NX.plan(); return P.mode==='variasjon'&&P.w.date===S.presentDay?P.vr:null; }catch(e){ return null; } }
 const ikName=n=>String(n).trim().split(/\s+/).pop();
 function lockNow(){ if(!S.groups) generate(false); const t=todayGroups(); if(!t) return;
   S.lock={day:S.presentDay,used:t.eff.map(g=>g.i),groups:S.groups.map((x,i)=>{const e=t.eff.find(g=>g.i===i);return e?e.ids.slice():[];}),late:[]}; sel=null; }
 function groupIndexOf(id){ const T=todayGroups(); return T?T.eff.findIndex(g=>g.ids.includes(id)):-1; }
 function renderRoll(){
   const box=$('rollCard'); if(!box) return;
-  const IK=ikMode(), IKon=IK&&ikOn();   /* internkamper i dag (v98): lagene i stedet for gruppene */
+  const IK=ikMode(), IKon=IK&&ikOn(), VR=IK?vrMode():null;   /* internkamper i dag (v98): lagene i stedet for gruppene; v106: Variasjonstrening */
   const L=IK?null:lockOn(), late=new Set(IKon?(NX.plan().intern.late||[]):((L&&L.late)||[])), T=L?todayGroups():null, gi={};
   if(T) T.eff.forEach((g,k)=>g.ids.forEach(id=>gi[id]=k));
   const n=presentPlayers().length;
@@ -1146,19 +1153,21 @@ function renderRoll(){
     else $('rollAddBtn').onclick=()=>{ rollAdd=true; rollAddMsg=''; renderRoll(); const i=$('rollAddName'); if(i) i.focus(); }; }
   if(CANS&&gone.length&&!L&&!IKon){ const al=document.createElement('button'); al.type='button'; al.className='linkbtn rall'; al.textContent='Alle til stede'; al.onclick=()=>{ const b=$('allBtn'); if(b) b.click(); }; box.appendChild(al); }
   const f=document.createElement('div'); f.className='rfoot';
-  f.textContent=!CANS?'':IK?(IKon?'Lagene er delt inn. Kommer noen senere, trykk på navnet – appen sier hvilket lag.':'Internkamper i dag. Trykk på navnet til den som ikke er her. Lagene lages når du er ferdig.'):L?'Gruppene er delt inn. Kommer noen senere, trykk på navnet – appen sier hvilken gruppe. Går noen hjem, trykk på navnet.'
+  f.textContent=!CANS?'':VR?(IKon?(VR.grp==='ingen'?'Oppropet er ferdig. Kommer noen senere, trykk på navnet.':'Gruppene er delt inn. Kommer noen senere, trykk på navnet – appen sier hvilken gruppe.'):(VR.grp==='ingen'?'Variasjonstrening i dag. Trykk på navnet til den som ikke er her.':'Variasjonstrening i dag. Trykk på navnet til den som ikke er her. Gruppene lages når du er ferdig.')):IK?(IKon?'Lagene er delt inn. Kommer noen senere, trykk på navnet – appen sier hvilket lag.':'Internkamper i dag. Trykk på navnet til den som ikke er her. Lagene lages når du er ferdig.'):L?'Gruppene er delt inn. Kommer noen senere, trykk på navnet – appen sier hvilken gruppe. Går noen hjem, trykk på navnet.'
     :'Trykk på navnet til den som ikke er her. Sortert nedover, kolonne for kolonne. Gruppene lages først når du er ferdig.';
   box.appendChild(f);
   const d=$('rollDone'); d.innerHTML='';
   if(!CANS) return;
   if(IK){ /* internkamper (v98) */
     if(!IKon){ const b=document.createElement('button'); b.type='button'; b.className='btn primary donebtn'; b.id='rollDoneBtn';
-      b.textContent=`Ferdig – del inn i lag (${n} spillere)`; b.disabled=n===0;
-      b.onclick=()=>{ NX.internLock(); confirmKey=null; render(); openCall(0,'i'); }; d.appendChild(b); }
-    else { const o=document.createElement('div'); o.className='ok'; o.innerHTML='<b>✓ Lagene er delt inn for i dag.</b> ';
-      const g=document.createElement('button'); g.type='button'; g.className='btn small primary'; g.textContent='Vis lagene'; g.onclick=()=>openCall(0,'i');
-      o.appendChild(document.createElement('br')); o.appendChild(g); d.appendChild(o);
-      const z=document.createElement('button'); z.type='button'; z.className='linkbtn'; z.id='rollReset'; z.textContent='Nullstill lagene'; z.style.alignSelf='flex-start'; z.style.marginTop='14px';
+      b.textContent=VR?(VR.grp==='ingen'?`Ferdig (${n} spillere)`:`Ferdig – del inn i grupper (${n} spillere)`):`Ferdig – del inn i lag (${n} spillere)`; b.disabled=n===0;
+      b.onclick=()=>{ NX.internLock(); confirmKey=null; render(); if(!VR||VR.grp!=='ingen') openCall(0,'i'); }; d.appendChild(b); }
+    else { const o=document.createElement('div'); o.className='ok'; const none=VR&&VR.grp==='ingen';
+      o.innerHTML=none?'<b>✓ Oppropet er ferdig for i dag.</b> ':VR?'<b>✓ Gruppene er delt inn for i dag.</b> ':'<b>✓ Lagene er delt inn for i dag.</b> ';
+      if(!none){ const g=document.createElement('button'); g.type='button'; g.className='btn small primary'; g.textContent=VR?'Vis gruppene':'Vis lagene'; g.onclick=()=>openCall(0,'i');
+        o.appendChild(document.createElement('br')); o.appendChild(g); }
+      d.appendChild(o);
+      const z=document.createElement('button'); z.type='button'; z.className='linkbtn'; z.id='rollReset'; z.textContent=none?'Nullstill oppropet':VR?'Nullstill gruppene':'Nullstill lagene'; z.style.alignSelf='flex-start'; z.style.marginTop='14px';
       z.onclick=()=>{ $('resetSheet').classList.remove('hidden'); $('resetNo').focus(); }; d.appendChild(z); }
     return; }
   if(!L){ const b=document.createElement('button'); b.type='button'; b.className='btn primary donebtn'; b.id='rollDoneBtn';
@@ -1215,12 +1224,12 @@ function drawCall(){
 function drawIntern(){
   const g=callData[callIx], n=callData.length, last=callIx===n-1, late=new Set(g.late||[]);
   const names=g.ids.map(id=>({id,nm:(byId(id)||{}).name})).filter(x=>x.nm).sort((a,b)=>a.nm.localeCompare(b.nm,'nb'));
-  $('callIn').innerHTML=`<div class="callv-top"><span id="callTitle">Lag ${callIx+1} av ${n}</span><button type="button" class="btn small" id="callX">Lukk</button></div>
+  $('callIn').innerHTML=`<div class="callv-top"><span id="callTitle">${g.lab||'Lag'} ${callIx+1} av ${n}</span><button type="button" class="btn small" id="callX">Lukk</button></div>
     <div class="callv-band" style="background:${g.bib.c};color:${g.bib.t}"><div class="g">${esc(ikName(g.name)).toUpperCase()}</div><div class="w">${esc(g.txt)}${g.coach.length?' · '+g.coach.map(esc).join(' og '):''} · ${names.length} spillere</div></div>
-    <div class="callv-map">${g.svg}</div>
+    ${g.svg?`<div class="callv-map">${g.svg}</div>`:''}
     <ul class="callv-names">${names.map(x=>`<li>${esc(x.nm)}${late.has(x.id)?' <span class="late-tag">kom sent</span>':''}</li>`).join('')}</ul>
     <div class="callv-dots" aria-hidden="true">${callData.map((c,i)=>`<i class="${i===callIx?'on':''}" style="background:${c.bib.c}"></i>`).join('')}</div>
-    <div class="callv-nav">${callIx?'<button type="button" class="btn" id="callPrev">← Forrige</button>':''}<button type="button" class="btn primary" id="callNext">${last?'Ferdig – til Dagens økt':'Neste lag →'}</button></div>`;
+    <div class="callv-nav">${callIx?'<button type="button" class="btn" id="callPrev">← Forrige</button>':''}<button type="button" class="btn primary" id="callNext">${last?'Ferdig – til Dagens økt':g.lab?'Neste gruppe →':'Neste lag →'}</button></div>`;
   $('callX').onclick=()=>closeCall(false);
   if($('callPrev')) $('callPrev').onclick=()=>{ callIx--; drawCall(); $('callView').scrollTop=0; };
   $('callNext').onclick=()=>{ if(last){ if(window.G2018_CLOCK&&G2018_CLOCK.canStart()) G2018_CLOCK.start(); closeCall(true); } else { callIx++; drawCall(); $('callView').scrollTop=0; } };
@@ -2412,8 +2421,10 @@ const dTxt=(s,o)=>new Date(s+'T12:00:00').toLocaleDateString('nb-NO',o);
 let PREV=null, PREVMIN=null;
 function when(){
   const nw=nextWed(); const th=p=>NX_ENV.periodTheme(p);
-  if(PREV) for(const p of WHEEL){const ds=periodDates(p);const i=ds.indexOf(PREV);if(i>-1)return {date:PREV,p,i,n:ds.length,t:th(p),preview:true};}
-  for(const p of WHEEL){const ds=periodDates(p);const i=ds.indexOf(nw);if(i>-1)return {date:nw,p,i,n:ds.length,t:th(p)};}
+  /* v106 (f107): datoer med Variasjonstrening teller ikke i temaperioden */
+  const vrIx=(ds,d)=>{ const F=NX_ENV.wheelState().formats||{}, k=ds.filter(x=>F[x]!=='variasjon'), i=k.indexOf(d); return {i:i<0?k.filter(x=>x<d).length:i,n:k.length}; };
+  if(PREV) for(const p of WHEEL){const ds=periodDates(p);if(ds.indexOf(PREV)>-1)return Object.assign({date:PREV,p,t:th(p),preview:true},vrIx(ds,PREV));}
+  for(const p of WHEEL){const ds=periodDates(p);if(ds.indexOf(nw)>-1)return Object.assign({date:nw,p,t:th(p)},vrIx(ds,nw));}
   const up=WHEEL.find(p=>periodDates(p)[0]>nw);
   if(up&&WHEEL[0]===up) return {date:nw,p:up,before:true,t:th(up)};
   if(up) return {date:periodDates(up)[0],p:up,i:0,n:periodDates(up).length,t:th(up),afterPause:true};
@@ -2437,6 +2448,8 @@ function sizing(){
 /* v98: internkamper legges oppå den vanlige planen (samme tema, baner, starttid). */
 function plan(){ const P=planBase(); const fo=(NX_ENV.wheelState().formats||{})[P.w.date];
   if(fo==='intern'&&!P.testMode&&!DEMO){   /* «Slik gjør du»-øvingen viser det vanlige formatet */ P.mode='intern'; P.fmtAuto=false; P.rig=5; P.intern=ikPlan(P); P.stMin=P.intern.len; }
+  if(fo==='variasjon'&&!P.testMode&&!DEMO){   /* v106 (f107) */ P.mode='variasjon'; P.fmtAuto=false; P.rig=5; P.vr=vrCfg(P.w); P.intern=vrPlan(P);
+    P.vrDrk=P.vr.spill?3:0; P.vrA=Math.max(5,P.total-P.rig-(P.vr.spill?P.vr.spill+P.vrDrk:0)); P.stMin=P.vrA; }
   return P; }
 function planBase(){
   const w=when(), sz=sizing(), set=NX_ENV.settings();
@@ -3019,7 +3032,7 @@ function stGameViews(P,stSvg){
    Ingen «innbytter»-merke ved navnene (v94) – en tekst under lagene sier hvordan de bytter (subNote).
    Krever at gruppene er laget i dag. Lag 1 har vest, lag 2 er uten – da trengs bare én vestfarge. */
 function gameTeams(P){
-  const G=NX_ENV.groups(); if(P.mode==='fire'||!P.sz.real||!G||!P.pitchN) return '';
+  const VRg=P.mode==='variasjon', G=VRg?(P.intern&&P.intern.locked?[NX_ENV.presentIds()]:null):NX_ENV.groups(); if(P.mode==='fire'||!(P.sz.real||VRg)||!G||!P.pitchN) return '';
   const lv=id=>Number((byId(id)||{}).level)||2, nm={}; const all=[].concat(...G);
   const sn=shortNames((typeof NX_ENV.players==='function'?NX_ENV.players():all.map(byId)).filter(Boolean));
   all.forEach(id=>{const p=byId(id); nm[id]=p?(sn[p.id]||p.name):'';});
@@ -3203,13 +3216,15 @@ function schedHtml(P){
   const hm=m=>B.t0!=null?hmOf(ms(m)):(m===0?'0':'+'+m);
   const segs=clockSegs(P), items=[];
   const felles=P.mode==='felles', nSp=P.picks.filter(e=>e&&e.cat==='Spill').length;
-  items.push({k:'rigg',a:0,m:P.rig,b:'Rigg',x:felles?'Hovedtreneren deler inn i grupper, hjelpetrenerne setter opp feltene.':'Hovedtreneren deler inn i grupper, hjelpetrenerne setter opp.',n:`${felles?'Øvelse 1':'Stasjonene'} starter ${hm(P.rig)}`});
+  if(P.mode==='variasjon') items.push({k:'rigg',a:0,m:P.rig,b:'Opprop',x:P.vr.grp==='ingen'?'Ingen stasjoner i dag. Opprop som vanlig.':'Ingen stasjoner i dag. Opprop som vanlig – gruppene lages når oppropet er ferdig.',n:`Opplegget starter ${hm(P.rig)}`});
+  else items.push({k:'rigg',a:0,m:P.rig,b:'Rigg',x:felles?'Hovedtreneren deler inn i grupper, hjelpetrenerne setter opp feltene.':'Hovedtreneren deler inn i grupper, hjelpetrenerne setter opp.',n:`${felles?'Øvelse 1':'Stasjonene'} starter ${hm(P.rig)}`});
   let t=P.rig, r=0, d=0; const nst=segs.filter(s=>s.k==='st').length;
   segs.forEach(s=>{
     if(s.k==='chg'){ t+=s.m; return; }
     if(s.k==='st'){ r++;
       if(felles){ const e=r===1?P.felles.e1:P.felles.e2;
         items.push({k:'st',a:t,m:s.m,b:`Øvelse ${r}: <a href="#nx-card-${r-1}">${esc(e.title)}</a>`,x:r===1?'Alle gruppene samtidig, hver på sitt felt med sin trener.':'Samme felt.',n:`Ferdig ${hm(t+s.m)}`}); }
+      else if(P.mode==='variasjon') items.push({k:'st',a:t,m:s.m,b:'Opplegget',x:'Se «Opplegget» over.',n:`Ferdig ${hm(t+s.m)}`});
       else { const first=r>1?'':P.mode==='kort'?`Hver gruppe på sin stasjon. Bytt til neste nummer når treneren blåser (${N} → 1).`
           :P.mode==='stspill'?`${nSp} av de ${N} stasjonene er spill, resten er tekniske øvelser. Bytt til neste nummer når treneren blåser (${N} → 1).`
           :`Gruppene starter på hver sin stasjon og bytter til neste nummer når treneren blåser (${N} → 1).`;
@@ -3218,18 +3233,18 @@ function schedHtml(P){
       const lt=/rigg/i.test(s.t)?`Drikkepause · rigg spillbanene ${s.m} min`:`Drikkepause ${s.m} min`;
       items.push({k:'drk',a:t,m:s.m,lt,lx:felles&&d===1?`Feltene står. ${esc(fellesDiff(P.felles).short)}`:''});
     } else if(s.k==='sp'){ P._tg=t;
-      items.push({k:'sp',a:t,m:s.m,b:`Spill: <a href="#nx-card-game">${esc(P.game.title)}</a>`,x:`${P.pitches} ${P.pitches===1?'bane':'baner'}, ${P.pitchSizes.some(n=>n>10)?'med innbyttere':'ingen innbyttere'}. ${felles?'Lagene står under «Spill» i kartet.':'Bruk kjeglene fra stasjonene.'}`,n:`Slutt ${hm(t+s.m)}`});
+      items.push({k:'sp',a:t,m:s.m,b:`Spill: <a href="#nx-card-game">${esc(P.game.title)}</a>`,x:`${P.pitches} ${P.pitches===1?'bane':'baner'}, ${P.pitchSizes.some(n=>n>10)?'med innbyttere':'ingen innbyttere'}. ${felles?'Lagene står under «Spill» i kartet.':P.mode==='variasjon'?'Lagene står under «Spill til slutt».':'Bruk kjeglene fra stasjonene.'}`,n:`Slutt ${hm(t+s.m)}`});
     }
     t+=s.m;
   });
   /* «Nå» gjelder fra raden starter til neste rad starter (byttet hører til runden før). */
   items.forEach((it,i)=>{ it.e=i<items.length-1?items[i+1].a:t; });
-  { let r=0; items.forEach(it=>{ it.sn=it.k==='rigg'?'rigg':it.k==='drk'?'drikkepause':it.k==='sp'?'spill':(felles?'øvelse ':'runde ')+(++r); }); }
+  { let r=0; items.forEach(it=>{ it.sn=it.k==='rigg'?'rigg':it.k==='drk'?'drikkepause':it.k==='sp'?'spill':P.mode==='variasjon'?'opplegget':(felles?'øvelse ':'runde ')+(++r); }); }
   const dat=it=>(B.live?` data-a="${ms(it.a)}" data-b="${ms(it.e)}"`:'')+` data-n="${it.sn||''}"`;
   const rows=items.map(it=>it.k==='drk'
     ?`<div class="sch-l"${dat(it)}><span class="sch-t">${hm(it.a)}</span><span class="sch-dash"></span><span class="sch-lt">${it.lt}</span>${it.lx?`<span class="sch-lx">${it.lx}</span>`:''}</div>`
     :`<div class="sch-r"${dat(it)}><span class="sch-t">${hm(it.a)}</span><div class="sch-x"><b>${it.b}</b>${it.x?`<span class="hint">${it.x}</span>`:''}<span class="sch-now">${it.n||''}</span></div><span class="sch-d">${it.m} min</span><span class="sch-pill">NÅ</span></div>`).join('');
-  const q=P.T?` og «${TEMA_Q[w.t]}»`:'';
+  const q=P.T&&P.mode!=='variasjon'?` og «${TEMA_Q[w.t]}»`:'';
   const end=`<div class="sch-r sch-end"${B.live?` data-a="${ms(t)}" data-b="${ms(t)+15*60000}"`:''}><span class="sch-t">${hm(t)}</span><div class="sch-x"><b>Slutt.</b> Samling: «Hva var gøy i dag?»${q}</div></div>`;
   return `<div class="sch" id="nxSched"><div class="sch-hd"><h3>Tidsplan</h3>${B.t0!=null?`<span>${hm(0)}–${hm(t)}</span>`:''}</div>${rows}${end}</div>`;
 }
@@ -3284,7 +3299,7 @@ function dsWho(P,CP){
 }
 const gdot=b=>`<span class="gdot" style="background:${b.c}"></span>`;
 function dsHtml(P){
-  if(!P||P.w.preview||P.mode==='intern'||NX_ENV.canEdit&&!isDemo()) return '';
+  if(!P||P.w.preview||P.mode==='intern'||P.mode==='variasjon'||NX_ENV.canEdit&&!isDemo()) return '';
   const CP=P._cp||(P._cp=coachPlan(P)); if(!CP.any) return '';
   const me=dsWho(P,CP); if(!me) return '';
   const N=P.picks.length, i=CP.byStation.indexOf(me);
@@ -3315,7 +3330,7 @@ function openCard(k,play){ const d=document.getElementById('nx-card-'+k); if(!d)
   d.scrollIntoView({behavior:'smooth',block:'start'});
   if(play){ const b=d.querySelector('.anim-play'); if(b) setTimeout(()=>b.click(),350); } }
 function meAsk(P,CP){
-  if(ME_ASKED||NX_ENV.canEdit||isDemo()||P.w.preview||P.mode==='intern'||!CP.any||meName()) return;
+  if(ME_ASKED||NX_ENV.canEdit||isDemo()||P.w.preview||P.mode==='intern'||P.mode==='variasjon'||!CP.any||meName()) return;
   ME_ASKED=true; meSheet(P,CP);
 }
 function meSheet(P,CP){
@@ -3393,14 +3408,15 @@ function render(){
   const head=pv+`<div class="nx-hd"><div class="label">${w.preview?`Trening ${w.i+1} av ${w.n} i perioden`:w.date===todayStr()?'Dagens økt':'Neste trening'}</div>
     <h2 class="nx-date">${esc(dTxt(w.date,{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()))}</h2>
     <div class="nx-sum"><span>${P.total} min · ${fld}</span><button type="button" class="linkbtn noprint" id="nxEdit" aria-expanded="${NXEDIT}">${NXEDIT?'Lukk':'Endre'}</button></div>
-    <div class="hint">${[P.T?esc(P.T):'Mye spill',w.p?esc(w.p.name)+(w.n?` · trening ${w.i+1} av ${w.n}`:''):''].filter(Boolean).join(' · ')}</div>
-    ${P.T?`<div class="nx-say"><b>Si til barna:</b> ${esc(TFOCUS[w.t])}</div>`:''}
+    <div class="hint">${[P.mode==='variasjon'?'Variasjonstrening':P.T?esc(P.T):'Mye spill',w.p&&P.mode!=='variasjon'?esc(w.p.name)+(w.n?` · trening ${w.i+1} av ${w.n}`:''):''].filter(Boolean).join(' · ')}</div>
+    ${P.T&&P.mode!=='variasjon'?`<div class="nx-say"><b>Si til barna:</b> ${esc(TFOCUS[w.t])}</div>`:''}
     <div class="nx-edit noprint"${NXEDIT?'':' hidden'}><div class="row" style="gap:8px"><span class="hint"><b>Lengde:</b></span><div class="seg" id="nxMin" role="group" aria-label="Lengde på treningen">${[60,75].map(m=>`<button type="button" data-m="${m}" aria-pressed="${P.total===m}">${m} min</button>`).join('')}</div></div>
     ${NX_ENV.canEdit&&NX_ENV.modeTest?`<div class="row noprint" style="gap:8px"><span class="hint"><b>Spilloppsett:</b></span><div class="seg" id="nxMode" role="group" aria-label="Spilloppsett">${[['fire','4 små baner – Test'],['lange','Lange baner – Test'],['stasjon','Spillstasjon – Test'],['stspill','Vanlig (format under) – Publisert']].map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${v==='stspill'?!P.testMode:P.mode===v}">${t}</button>`).join('')}</div></div>`:''}
-    ${NX_ENV.canEdit&&NX_ENV.setFormat&&!P.testMode?`<div class="row noprint" style="gap:8px"><span class="hint"><b>${esc(NX_ENV.fmtLabel||'Format')}:</b></span><div class="seg" id="nxFmt" style="flex-wrap:wrap" role="group" aria-label="Format">${[['auto','Automatisk'],['stspill','Spill på stasjonene'],['kort','Stasjoner, så spill'],['felles','Felles øvelser'],['intern','Internkamper']].map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${v==='auto'?P.fmtAuto:!P.fmtAuto&&P.mode===v}">${t}</button>`).join('')}</div>
+    ${NX_ENV.canEdit&&NX_ENV.setFormat&&!P.testMode?`<div class="row noprint" style="gap:8px"><span class="hint"><b>${esc(NX_ENV.fmtLabel||'Format')}:</b></span><div class="seg" id="nxFmt" style="flex-wrap:wrap" role="group" aria-label="Format">${[['auto','Automatisk'],['stspill','Spill på stasjonene'],['kort','Stasjoner, så spill'],['felles','Felles øvelser'],['intern','Internkamper'],['variasjon','Variasjon']].map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${v==='auto'?P.fmtAuto:!P.fmtAuto&&P.mode===v}">${t}</button>`).join('')}</div>
       <span class="hint">${P.fmtAuto?`Automatisk: ${w.n?`trening ${w.i+1} i perioden gir `:''}«${{kort:'Stasjoner, så spill',felles:'Felles øvelser'}[P.autoFmt]||'Spill på stasjonene'}». På 75 min: stasjoner (8 min) og så spill hele perioden. På 60 min: trening 1–2 spill på stasjonene, fra trening 3 to felles øvelser og så spill.${P.autoFmt==='felles'&&P.mode!=='felles'?' Temaet har ikke to øvelser med samme kjegler, så det blir stasjoner og spill.':''}`:'Valgt manuelt for denne treningen.'}</span></div>`:''}
     ${venueRow(P)}</div></div>`;
   if(P.mode==='intern') return renderIntern(P,head);
+  if(P.mode==='variasjon') return renderVaria(P,head);
   P._tg=null; const SCH=schedHtml(P);   /* v105: ny tidsplan (f94) */
   const over=P.cost>P.balls;
   P._medit=MEDIT&&NX_ENV.canEdit; if(!NX_ENV.canEdit) MEDIT=false; if(!P._medit) MGSEL=null; P._gt=P._medit?{}:null;
@@ -3607,7 +3623,7 @@ function groupCall(){
 }
 /* Vis lagene: én bane om gangen med banen markert på kartet. */
 function teamCall(){
-  const P=plan(); if(!P.sz.real||P.mode==='fire') return null;
+  const P=plan(); if(!(P.sz.real||P.mode==='variasjon')||P.mode==='fire') return null;
   const svg=gameDrawing(P); gameTeams(P); if(!P._teams||!P._teams.length) return null;
   return P._teams.map((tm,pi)=>{ const r=P.pitchRects[pi]; let hl='';
     if(r){ const X=r.x*U,Y=r.y*U,W=r.w*U,H=r.h*U;
@@ -3617,6 +3633,87 @@ function teamCall(){
     return {pi,letter:'ABCD'[pi],fmt:P.gameFmt(tm.n),coach:tm.coach,t:tm.t,bench:tm.bench,nm:P._nm,svg:svg.replace(/<\/svg>$/,hl+'</svg>')}; });
 }
 function whereOf(k){ const P=plan(); const CP=P._cp||(P._cp=coachPlan(P)); return {felles:!!P.felles,st:k+1,coach:(CP.byStation||[])[k]||null}; }
+/* ---------- Variasjonstrening (v106, f107) ----------
+   Et eget format for én dato, når vi med vilje gjør noe annet enn planen. Ingen stasjoner, kart eller kjeglepakker.
+   Oppsettet lagres per dato i årshjulet: wheel.varia[dato] = {text, grp: ingen|bland|niva, n (2–6, tom = auto), spill (0/15/20/30)}.
+   Gruppene lages i oppropet og ligger i økta som internkamper: S.intern = {day, src:'v-'+grp, teams:[{name,ids}], late}. */
+const VR_FAST='I dag går vi utenfor det faste opplegget. Forandring fryder – barna skal få leke, prøve noe nytt og være kreative. Ikke sett opp stasjonene.';
+const VR_GRP=[['ingen','Ingen'],['bland','Blandet'],['niva','Etter nivå']];
+const vrAutoN=n=>Math.max(2,Math.min(6,Math.round(Math.max(n,2)/8)));   /* ca. 8 per gruppe */
+const vrN=(V,n)=>V.n||vrAutoN(n);
+function vrCfg(w){ const c=((NX_ENV.wheelState().varia||{})[w.date])||{};
+  return {text:typeof c.text==='string'?c.text:'',grp:VR_GRP.some(x=>x[0]===c.grp)?c.grp:'bland',n:[2,3,4,5,6].includes(Number(c.n))?Number(c.n):null,spill:[15,20,30].includes(Number(c.spill))?Number(c.spill):0}; }
+function vrPlan(P){
+  const S0=NX_ENV.intern(), w=P.w, locked=!!(S0&&S0.day===w.date&&/^v-/.test(String(S0.src))&&Array.isArray(S0.teams));
+  const teams=locked?S0.teams.map(t=>({name:t.name,ids:t.ids.slice()})):[];
+  teams.forEach(t=>t.on=t.ids.filter(id=>NX_ENV.isPresent(id)&&byId(id)));
+  return {cfg:P.vr,locked,teams,late:locked?(S0.late||[]):[],names:teams.map(t=>t.name),T:teams.length,rounds:[],sits:[],mids:0,pitches:0,loose:[],empty:!locked};
+}
+/* Låser dagens grupper (kalles fra oppropet). Blandet = like sterke grupper; etter nivå = spillerne på samme nivå sammen. */
+function vrLock(P){
+  const V=P.vr, pres=NX_ENV.presentIds(); let teams=[];
+  if(V.grp!=='ingen'&&pres.length){ const T=Math.min(vrN(V,pres.length),pres.length); let split;
+    if(V.grp==='niva'){ const lv=id=>Number((byId(id)||{}).level)||2;
+      const s=pres.slice().sort((a,b)=>lv(a)-lv(b)||String((byId(a)||{}).name).localeCompare(String((byId(b)||{}).name),'nb'));
+      split=[]; let k=0; for(let q=0;q<T;q++){ const n=Math.floor(s.length/T)+(q<s.length%T?1:0); split.push(s.slice(k,k+n)); k+=n; } }
+    else split=NX_ENV.evenTeams(pres,T);
+    teams=split.map((ids,i)=>({name:IK_COLS[i]||('Gruppe '+(i+1)),ids})); }
+  NX_ENV.setInternS(()=>({day:P.w.date,src:'v-'+V.grp,teams,late:[]}));
+  return true;
+}
+function renderVaria(P,head){
+  const V=P.vr, I=P.intern, w=P.w, ED=NX_ENV.canEdit, npres=NX_ENV.presentIds().length;
+  const seg=(id,list,cur)=>`<div class="seg" id="${id}" role="group">${list.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${String(cur)===String(v)}">${t}</button>`).join('')}</div>`;
+  const nG=I.locked?I.teams.length:vrN(V,npres);
+  const ctl=ED?`<div class="ikctl noprint">
+    <div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Grupper:</b></span>${seg('vrGrp',VR_GRP,V.grp)}</div>
+    ${V.grp!=='ingen'?`<div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Antall grupper:</b></span>${seg('vrN',[['','Auto ('+vrAutoN(npres)+')'],['2','2'],['3','3'],['4','4'],['5','5'],['6','6']],V.n||'')}</div>`:''}
+    <div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Spill til slutt:</b></span>${seg('vrSp',[['0','Av'],['15','15 min'],['20','20 min'],['30','30 min']],V.spill)}</div>
+    <span class="hint">${V.grp==='ingen'?'Ingen grupper: oppropet er bare oppmøte.':V.grp==='niva'?'Gruppene lages etter nivå når oppropet er ferdig, så spillere på samme nivå er sammen.':'Like sterke, blandede grupper lages når oppropet er ferdig.'}${V.spill?' Spillet til slutt bruker appens vanlige lag og baner.':''}${I.locked&&V.grp!=='ingen'?' Endrer du gruppene, må de deles inn på nytt i oppropet.':''}</span></div>`:'';
+  const fast=`<div class="vr-fast"><b>Variasjonstrening.</b> ${esc(VR_FAST)}</div>`;
+  const txt=ED?`<label class="vr-lab" for="vrText"><b>Opplegget</b></label><textarea id="vrText" maxlength="3000" rows="7" placeholder="Hva skal dere gjøre? Øvelser, rekkefølge, hvem gjør hva. Ikke skriv barnas navn.">${esc(V.text)}</textarea><div class="hint noprint" id="vrSaved">Lagres når du trykker utenfor feltet. Trenerne ser teksten i appen.</div>`
+    :V.text.trim()?`<div class="vr-lab"><b>Opplegget</b></div><div class="vr-txt">${esc(V.text)}</div>`:`<div class="hint">Hovedtreneren har ikke skrevet opplegget ennå.</div>`;
+  const info=`<div class="hint">${V.grp==='ingen'?'Ingen grupper':`${nG} grupper, ${V.grp==='niva'?'etter nivå':'blandet'}`}${V.spill?` · spill de siste ${V.spill} min`:''}. Ingen stasjoner, kart eller kjeglepakker i dag.</div>`;
+  if($('nxClockWrap')) $('nxClockWrap').innerHTML=clockHtml(P);
+  /* Teksten man skriver i, beholdes hvis siden tegnes på nytt mens man skriver */
+  const ae=document.activeElement, keep=ae&&ae.id==='vrText'?{v:ae.value,a:ae.selectionStart,b:ae.selectionEnd}:null;
+  $('sessPanel').innerHTML=head+ctl+fast+txt+info+schedHtml(P);
+  if(keep&&$('vrText')){ const t=$('vrText'); t.value=keep.v; t.focus(); try{ t.setSelectionRange(keep.a,keep.b); }catch(e){} }
+  setTimeout(schedMark,0);
+  /* Gruppene */
+  let cardsG='';
+  if(V.grp!=='ingen'){ const lateS=new Set(I.late||[]);
+    const body=!I.locked?`<div class="note">Gruppene lages når oppropet er ferdig («Ferdig – del inn i grupper»).</div>`
+      :`<button type="button" class="btn primary noprint" id="vrCallBtn" style="width:100%;padding:13px;margin-bottom:10px">Vis gruppene</button><div class="groups">${I.teams.map(tm=>{ const b=ikBib(tm.name), cs=NX_ENV.coachesIn(tm.on);
+        const names=tm.on.slice().sort((x,y)=>String((byId(x)||{}).name).localeCompare(String((byId(y)||{}).name),'nb'));
+        return `<div class="grp"><div class="bib" style="background:${b.c};color:${b.t}${b.n==='Hvit'?';border-bottom:1px solid var(--line)':''}"><span class="nm">${esc(ikShort(tm.name))}</span><span class="st">${tm.on.length} spillere</span></div>
+          ${cs.length?`<div class="coach">Trener: ${cs.map(esc).join(', ')}</div>`:''}
+          <ul>${names.map(id=>`<li><button type="button" disabled><span class="pn">${esc((byId(id)||{}).name||'')}</span>${lateS.has(id)?'<span class="late-tag">kom sent</span>':''}</button></li>`).join('')}</ul></div>`; }).join('')}</div>`;
+    cardsG=`<div class="cardwrap" style="width:100%;flex-direction:column;align-items:stretch;min-width:0"><h3 class="ikh">Gruppene</h3>${body}</div>`; }
+  /* Spill til slutt */
+  let game='';
+  if(V.spill){ const svg=gameDrawing(P), tms=gameTeams(P), area=P.pitchWH&&P.pitchWH.length?[...new Set(P.pitchWH)].join(' / ')+' m':undefined;
+    game=`<div class="cardwrap" style="width:100%"><article class="scard nx-fig" id="nx-fig-game"><div class="hd"><div style="display:flex;flex-direction:column;gap:4px"><div class="kick"><span class="stn">Spill til slutt</span></div><h3>Spillet de siste ${V.spill} min</h3>
+      <div class="meta">${esc(dTxt(w.date,{weekday:'long',day:'numeric',month:'long'}))} · ${esc(fieldLabel(P.fieldSp||P.fieldSt))}</div></div></div>${svg}${gameLegend(P)}
+      <div class="hint">${P.sz.n} spillere, maks 5 mot 5: ${esc(gameSummary(P))}.</div>${tms||'<div class="hint">Lagene kommer her når oppropet er ferdig.</div>'}</article></div>`+
+      `<div class="cardwrap" id="nx-card-game" style="width:100%">${cardHtml(P.game,{tag:'Spill',minutes:V.spill,area})}</div>`; }
+  $('sessCards').innerHTML=cardsG+game;
+  clockBind(P);
+  /* Knapper */
+  const setV=(fn,keepS)=>NX_ENV.setVaria(w.date,fn,{keep:keepS});
+  document.querySelectorAll('#vrGrp button').forEach(b=>b.onclick=()=>setV(c=>{ c.grp=b.dataset.v; }));
+  document.querySelectorAll('#vrN button').forEach(b=>b.onclick=()=>setV(c=>{ if(b.dataset.v) c.n=Number(b.dataset.v); else delete c.n; }));
+  document.querySelectorAll('#vrSp button').forEach(b=>b.onclick=()=>setV(c=>{ const v=Number(b.dataset.v); if(v) c.spill=v; else delete c.spill; },true));
+  const ta=$('vrText'); if(ta) ta.onchange=()=>{ const v=ta.value.slice(0,3000); NX_ENV.setVaria(w.date,c=>{ if(v.trim()) c.text=v; else delete c.text; },{keep:true,quiet:true}); const s=$('vrSaved'); if(s) s.textContent='Lagret ✓ Trenerne ser teksten i appen.'; };
+  if($('vrCallBtn')) $('vrCallBtn').onclick=()=>NX_ENV.openCall('i');
+  document.querySelectorAll('#sessCards .nx-tcall').forEach(b=>b.onclick=()=>NX_ENV.openCall('l'));
+  document.querySelectorAll('#nxFmt button').forEach(b=>b.onclick=()=>{NX_ENV.setFormat(P.w.date,b.dataset.v);});
+  document.querySelectorAll('#nxMin button').forEach(b=>b.onclick=()=>{ if(PREV){ PREVMIN=Number(b.dataset.m); NX_ENV.rerender(); return; } NX_ENV.setMinutes(Number(b.dataset.m));});
+  document.querySelectorAll('#sessPanel [data-pd]').forEach(b=>b.onclick=()=>{PREV=b.dataset.pd; fView=0; NX_ENV.rerender();});
+  if($('nxPrevX')) $('nxPrevX').onclick=()=>{PREV=null; PREVMIN=null; fView=0; NX_ENV.rerender();};
+  document.querySelectorAll('#sessPanel [data-vp]').forEach(x=>x.onchange=()=>{ const k=x.dataset.vp, f=k==='st'?P.fieldSt:P.fieldSp; NX_ENV.setVenue(k,{place:x.value,part:f.part},P.w.date); });
+  document.querySelectorAll('#sessPanel [data-vk]').forEach(b=>b.onclick=()=>{ const k=b.dataset.vk, f=k==='st'?P.fieldSt:P.fieldSp; NX_ENV.setVenue(k,{place:f.place,part:b.dataset.v},P.w.date); });
+}
 /* ---------- Internkamper (v98) ----------
    Et eget format for én trening: lagene spiller mot hverandre på to baner, og laget som står over har en øvelse i midten.
    Lagene: fra et lagret oppsett i «Lag», jevne lag, nivålag eller manuelt (jevne lag som administrator kan endre).
@@ -3757,7 +3854,7 @@ function ikPlan(P){
 }
 /* Låser dagens lag (kalles fra oppropet). */
 function ikLock(){
-  const P=plan(); if(P.mode!=='intern') return false; const cfg=P.intern.cfg, pres=NX_ENV.presentIds();
+  const P=plan(); if(P.mode==='variasjon') return vrLock(P); if(P.mode!=='intern') return false; const cfg=P.intern.cfg, pres=NX_ENV.presentIds();
   let teams;
   if(cfg.src==='lag'&&ikSaved(cfg)){ const e=ikSaved(cfg); teams=e.teams.map((g,i)=>({name:(e.names||[])[i]||('Lag '+(i+1)),ids:g.slice()}));
     /* de som er her, men ikke på noe lag: på laget med færrest til stede */
@@ -3784,7 +3881,7 @@ function ikLock(){
 }
 /* Kommer noen etter at lagene er laget: laget med færrest til stede (eget lag hvis spilleren står på et). */
 function ikLate(id){
-  const P=plan(); if(P.mode!=='intern'||!P.intern.locked) return null;
+  const P=plan(); if((P.mode!=='intern'&&P.mode!=='variasjon')||!P.intern.locked||!P.intern.teams.length) return null;
   let k=P.intern.teams.findIndex(t=>t.ids.includes(id));
   if(k<0){ k=P.intern.teams.map((t,i)=>i).sort((a,b)=>P.intern.teams[a].on.length-P.intern.teams[b].on.length||a-b)[0];
     NX_ENV.setInternS(s=>{ s.teams[k].ids.push(id); s.late=(s.late||[]).concat(id); return s; }); }
@@ -3793,6 +3890,7 @@ function ikLate(id){
 /* Hvor laget er nå (eller starter): bane og motstander, eller øvelsen i midten. */
 function ikWhere(k){
   const P=plan(), I=P.intern; if(!I||k<0) return null; const t=I.teams[k];
+  if(P.mode==='variasjon') return t?{name:t.name,bib:ikBib(t.name),txt:`Gruppe ${k+1} av ${I.teams.length}`,k}:null;
   const K=clockState(P), now=Date.now(); let r=0; const going=!!(K&&now>=K.T0);
   if(going){ const segs=K.segs.filter(x=>x.k==='im'); const j=segs.findIndex(x=>now<x.b); r=j<0?I.rounds.length-1:j; }
   const rd=I.rounds[r]||I.rounds[0]; if(!rd) return {name:t.name,bib:ikBib(t.name),txt:''};
@@ -3801,7 +3899,7 @@ function ikWhere(k){
   const txt=mi<0?`Står over${going?' nå':' først'}: «${ms?ms.title:'øvelsen i midten'}»${I.mids>1?' (midt '+(mj+1)+')':''}`:`${going?'Spiller nå':'Første kamp'} på bane ${mi+1} mot ${ikShort(I.names[rd.ms[mi][0]===k?rd.ms[mi][1]:rd.ms[mi][0]])}`;
   return {name:t.name,bib:ikBib(t.name),txt,k};
 }
-function ikTeamOf(id){ const P=plan(); if(P.mode!=='intern'||!P.intern.locked) return null; const k=P.intern.teams.findIndex(t=>t.ids.includes(id)); return k<0?null:{k,name:P.intern.teams[k].name,bib:ikBib(P.intern.teams[k].name)}; }
+function ikTeamOf(id){ const P=plan(); if((P.mode!=='intern'&&P.mode!=='variasjon')||!P.intern.locked) return null; const k=P.intern.teams.findIndex(t=>t.ids.includes(id)); return k<0?null:{k,name:P.intern.teams[k].name,bib:ikBib(P.intern.teams[k].name)}; }
 /* Kartet: to baner og et felt i midten for laget som står over. hl = bane (0/1) eller 'mid' som markeres. */
 function ikDrawing(P,hl,edit){
   if(P.intern&&!(P.intern.pitches===2&&P.intern.mids<=2&&P.intern.mids>=1)) return ikDrawingN(P,hl);   /* v105 (f97): andre oppsett */
@@ -3890,7 +3988,8 @@ const ikChip=(I,k)=>{ const b=ikBib(I.names[k]); return `<span class="ikchip" st
 function ikTimes(P){ const st=startTimeFor(P.w.date); if(!st) return null; const [h,m]=st.split(':').map(Number); return min=>{ const t=h*60+m+min; return pad2(Math.floor(t/60))+'.'+pad2(t%60); }; }
 /* «Vis lagene» i oppropet: ett lag om gangen. */
 function ikCall(){
-  const P=plan(); if(P.mode!=='intern'||!P.intern.locked) return null; const I=P.intern;
+  const P=plan(); if((P.mode!=='intern'&&P.mode!=='variasjon')||!P.intern.locked) return null; const I=P.intern;
+  if(P.mode==='variasjon') return I.teams.map((t,k)=>({k,bib:ikBib(t.name),name:t.name,ids:t.on.slice(),late:I.late,coach:NX_ENV.coachesIn(t.on),txt:`Gruppe ${k+1} av ${I.teams.length}`,lab:'Gruppe',svg:''}));
   const rd0=I.rounds[0], ord=rd0?rd0.ms.flat().concat(rd0.rest.slice().sort((a,b)=>ikMidOf(I,rd0,a)-ikMidOf(I,rd0,b)||a-b)):I.teams.map((t,k)=>k);
   I.teams.forEach((t,k)=>{ if(!ord.includes(k)) ord.push(k); });
   /* v103: lagene ropes opp i den rekkefølgen de starter – de to på bane 1, de to på bane 2, så de som står over */
@@ -4029,6 +4128,7 @@ const startTimeFor=d=>{ let t=null; for(const [f,v] of TIME_FROM) if(String(d).s
 function clockSegs(P){
   const s=[], N=P.picks.length, add=(k,t,m)=>{ if(m>0) s.push({k,t,m}); };
   if(P.mode==='intern'){ const I=P.intern; I.rounds.forEach((rd,i)=>{ add('im',`Runde ${i+1}: `+rd.ms.map(m=>ikShort(I.names[m[0]])+'–'+ikShort(I.names[m[1]])).join(' · '),I.len); if(i<I.rounds.length-1) add('chg','Bytt kamp',1); }); return s; }
+  if(P.mode==='variasjon'){ add('st','Opplegget',P.vrA); if(P.vr.spill){ add('drk','Drikkepause – rigg spillbanene',P.vrDrk); add('sp','Spill',P.vr.spill); } return s; }
   if(P.mode==='felles'){ add('st','Øvelse 1',P.stMin); add('drk','Drikkepause',P.drink); add('st','Øvelse 2',P.stMin); add('drk','Drikkepause',P.drink); add('sp','Spill',P.gameMin); return s; }
   for(let k=0;k<N;k++){ add('st',`Stasjon – runde ${k+1} av ${N}`,P.stMin);
     if(k<N-1){ const brk=P.onSt&&k%2===1; add(brk?'drk':'chg',brk?'Drikkepause':'Bytt stasjon',brk?P.drink:P.change); } }
@@ -4075,7 +4175,7 @@ function clockInner(K){
   let L, sub='', btn='';
   if(now<K.T0){
     const IKm=NXCLK.P&&NXCLK.P.mode==='intern';
-    L=`<b>${now<K.t0?'Treningen starter kl. '+hmOf(K.t0):'Rigg og opprop'}</b><span class="nxclk-s">${IKm?'Kampene':'Stasjonene'} starter kl. ${hmOf(K.T0)}.</span>`;
+    L=`<b>${now<K.t0?'Treningen starter kl. '+hmOf(K.t0):'Rigg og opprop'}</b><span class="nxclk-s">${IKm?'Kampene':NXCLK.P&&NXCLK.P.mode==='variasjon'?'Opplegget':'Stasjonene'} starter kl. ${hmOf(K.T0)}.</span>`;
   } else {
     const i=K.segs.findIndex(x=>now>=x.a&&now<x.b);
     if(i<0){ L=`<b>Ferdig</b><span class="nxclk-s">Samling: «Hva var gøy i dag?»</span>`; }
@@ -4178,7 +4278,14 @@ const NX_ENV={
   setPlace:(k,fn)=>{ if(!CAN) return; if(!S.wheel||typeof S.wheel!=='object') S.wheel={themes:{}}; if(!S.wheel.place) S.wheel.place={};
     if(!fn) delete S.wheel.place[k]; else { const pl=S.wheel.place[k]||{}; fn(pl); if(Object.keys(pl).length) S.wheel.place[k]=pl; else delete S.wheel.place[k]; } save(); render(); },
   setFormat:(d,v)=>{ if(!CAN) return; if(!S.wheel||typeof S.wheel!=='object') S.wheel={themes:{}}; if(!S.wheel.formats) S.wheel.formats={};
-    if(!v||v==='auto') delete S.wheel.formats[d]; else S.wheel.formats[d]=v; save(); render(); }
+    const old=S.wheel.formats[d];
+    if(!v||v==='auto') delete S.wheel.formats[d]; else S.wheel.formats[d]=v;
+    if((old==='variasjon')!==(v==='variasjon')&&S.intern&&S.intern.day===d) S.intern=null;   /* v106: grupper og internlag blandes ikke */
+    save(); render(); },
+  /* Variasjonstrening (v106, f107): oppsettet per dato. keep: dagens grupper beholdes. quiet: ikke tegn på nytt (teksten). */
+  setVaria:(d,fn,o)=>{ if(!CAN) return; o=o||{}; if(!S.wheel||typeof S.wheel!=='object') S.wheel={themes:{}}; if(!S.wheel.varia) S.wheel.varia={};
+    const c=Object.assign({},S.wheel.varia[d]||{}); fn(c); if(Object.keys(c).length) S.wheel.varia[d]=c; else delete S.wheel.varia[d];
+    if(!o.keep&&S.intern&&S.intern.day===d) S.intern=null; save(); if(!o.quiet) render(); }
 };
 if($('printBtn')) $('printBtn').onclick=()=>NX.printDoc();
 function flash(html,cls){const el=tab==='lag'?$('tMsg'):$('msg');el.innerHTML=html?`<div class="${cls||'ok'}">${html}</div>`:'';}
@@ -4361,7 +4468,7 @@ $('pActCancel').onclick=closeAct;
 $('lateOk').onclick=()=>$('lateSheet').classList.add('hidden');
 $('resetNo').onclick=()=>$('resetSheet').classList.add('hidden');
 $('resetSheet').onclick=e=>{ if(e.target===$('resetSheet')) $('resetSheet').classList.add('hidden'); };
-$('resetYes').onclick=()=>{ $('resetSheet').classList.add('hidden'); if(ikMode()){ S.intern=null; confirmKey=null; save(); render(); flash('Lagene er nullstilt. Oppmøtet står. Trykk «Ferdig – del inn i lag» når du er klar.'); return; } S.lock=null; confirmKey=null; sel=null; save(); render(); flash('Gruppene er nullstilt. Oppmøtet står. Trykk «Ferdig – del inn i grupper» når du er klar.'); };
+$('resetYes').onclick=()=>{ $('resetSheet').classList.add('hidden'); if(ikMode()){ const V=vrMode(); S.intern=null; confirmKey=null; save(); render(); flash(V?(V.grp==='ingen'?'Oppropet er åpnet igjen. Oppmøtet står.':'Gruppene er nullstilt. Oppmøtet står. Trykk «Ferdig – del inn i grupper» når du er klar.'):'Lagene er nullstilt. Oppmøtet står. Trykk «Ferdig – del inn i lag» når du er klar.'); return; } S.lock=null; confirmKey=null; sel=null; save(); render(); flash('Gruppene er nullstilt. Oppmøtet står. Trykk «Ferdig – del inn i grupper» når du er klar.'); };
 $('lateSheet').onclick=e=>{ if(e.target===$('lateSheet')) $('lateSheet').classList.add('hidden'); };
 $('pAct').onclick=e=>{ if(e.target===$('pAct')) closeAct(); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&actId) closeAct(); if(e.key==='Escape'&&!$('callView').classList.contains('hidden')) closeCall(false); });
@@ -4905,7 +5012,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
    nye ting som korte linjer, feil samlet under «Retting av feil». Nyeste versjon først.
    Etter en oppdatering vises et banner én gang per telefon; knappen «Nytt» ligger alltid øverst. */
 (function(){
-/*WN_LOG_START*/const WN_LOG=[{"v": "v105", "date": "", "nytt": ["Kortere «Dagens økt»: din egen stasjon står øverst (appen spør én gang hvem du er), oppsettet står på én linje («Endre»), og øvelsene er lukkede rader – trykk på en for å åpne kortet.", "Klokka har faste tider: rundene starter på faste klokkeslett, og spillet slutter alltid til planlagt tid. Starter dere sent, blir bare spillet kortere.", "Ny tidsplan: klokkeslett for hver runde, drikkepausene som en tynn linje, det som skjer nå, grønt med «NÅ», og det som er ferdig, samlet på én linje.", "Nytt utseende: rolige farger, gruppefargene bare der de hører hjemme, grønt bare på knappene, MS-logoen øverst og en ny mørk modus.", "Oppropet på én skjerm: navnene i tre kolonner, trenervalget som en liten knapp ved overskriften, og «Ferdig» står alltid nederst."], "feil": 1, "admin": ["Internkamper: velg format (3 mot 3, 4 mot 4, 5 mot 5) og antall baner. På «Automatisk» lager appen nivålag og velger format, baner og felt i midten selv, så ingen står som innbyttere.", "Sletter du en spiller, blir spilleren anonym i statistikken: tellingen per trening står, men ingenting kan kobles til barnet.", "Påminnelse i «Årshjul» ved sesongstart om å bytte lagkoden.", "«Statistikk» viser hvor ofte appen åpnes og hjelpen brukes per måned – uten å lagre hvem."], "show": {"Kortere «Dagens økt»: din egen stasjon står øverst (appen spør én gang hvem du er), oppsettet står på én linje («Endre»), og øvelsene er lukkede rader – trykk på en for å åpne kortet.": "din-stasjon", "Klokka har faste tider: rundene starter på faste klokkeslett, og spillet slutter alltid til planlagt tid. Starter dere sent, blir bare spillet kortere.": "klokka", "Ny tidsplan: klokkeslett for hver runde, drikkepausene som en tynn linje, det som skjer nå, grønt med «NÅ», og det som er ferdig, samlet på én linje.": "tidsplan", "Nytt utseende: rolige farger, gruppefargene bare der de hører hjemme, grønt bare på knappene, MS-logoen øverst og en ny mørk modus.": "okt", "Oppropet på én skjerm: navnene i tre kolonner, trenervalget som en liten knapp ved overskriften, og «Ferdig» står alltid nederst.": "opprop-liste"}}, {"v": "", "date": "2026-12-13", "nytt": ["Øvelser fra januar («Spille oss fremover» igjen): «Haien» er ny, de andre er kjente – litt vanskeligere nå. Tell portene i «Dribling gjennom porter», kjeglemålet i «Waves» er 2 m, veggene har to touch, og pasning inn i endesonen gir to poeng. «Enklere» på kortet er slik det var før."], "feil": 0, "show": {"Øvelser fra januar («Spille oss fremover» igjen): «Haien» er ny, de andre er kjente – litt vanskeligere nå. Tell portene i «Dribling gjennom porter», kjeglemålet i «Waves» er 2 m, veggene har to touch, og pasning inn i endesonen gir to poeng. «Enklere» på kortet er slik det var før.": "okt"}}, {"v": "", "date": "2026-11-26", "nytt": ["Oppropet: de som er borte, står også samlet nederst under «Borte». Kommer noen likevel, trykk på navnet der – da er spilleren med igjen, og du ser hvilken gruppe spilleren skal til. Navnene i lista over blir stående som før (streket over)."], "feil": 0, "admin": ["Statistikk: «Trenertimer» og «Snitt per trener» øverst, og timer per trener. En trening teller lengden (60 eller 75 min, det som er valgt i «Dagens økt») + 15 min oppmøte og rigg. Lengden kan rettes per trening.", "Statistikk: «Skriv ut til foreldremøte» – kryss av «Alle» eller punkt for punkt: blant annet barn per trening, barn per voksen, voksne som har vært trenere, trenertimer og temaene barna har trent på. Bare tall for hele laget, aldri navn, på norsk og engelsk."], "show": {"Oppropet: de som er borte, står også samlet nederst under «Borte». Kommer noen likevel, trykk på navnet der – da er spilleren med igjen, og du ser hvilken gruppe spilleren skal til. Navnene i lista over blir stående som før (streket over).": "sen"}, "feilAdmin": 1}, {"v": "", "date": "2026-11-25", "nytt": [], "feil": 0, "admin": ["Statistikk, del 1: appen lagrer nå hvem som var på hver trening (spillere og trenere) når oppmøtet nullstilles dagen etter. Ingenting synlig ennå – statistikk-fanen kommer snart.", "Ny fane «Statistikk»: oppmøte per spiller (lavest først, siste 4 treninger), per nivå (får vi med alle?), spillere per trening fordelt på nivå, og trenere. Nye spillere regnes fra dagen de ble lagt til. Treningene før statistikken startet hentes fra gruppene appen husker. Trykk på en trening for å rette den, føre inn en som mangler, eller merke den avlyst. Dagens trening vises så snart oppropet er ferdig."]}, {"v": "", "date": "2026-11-24", "nytt": [], "feil": 0, "admin": ["Dagens økt: nytt format «Internkamper». Velg lagene (fra «Lag», jevne lag, nivålag eller manuelt), så lager appen kampoppsettet på to baner, kamplengden og øvelsen for laget som står over. I «Flytt og snu» kan du flytte og snu feltet i midten og flytte målene eller endre måltype. Oppropet deler inn i lag, og klokka går runde for runde.", "Internkamper: nytt lagvalg «5 per lag». Appen lager så mange lag at alle spiller 5 mot 5 (noen lag får 6). Står to lag eller flere over samtidig, blir det to felt i midten med skudd hver sin retning – målene ytterst. Kamplengden blir minst 10 min med 6 lag eller flere. «Felt i midten» (Auto / 1 / 2) og øvelsen på hvert felt kan overstyres."]}, {"v": "", "date": "2026-11-10", "nytt": [], "feil": 0, "feilAdmin": 1}, {"v": "", "date": "2026-11-09", "nytt": ["Opprop: «+ Legg til spiller» nederst i listen. Skriv navnet, så havner spilleren i gruppa med lavest nivå. Blir den gruppa for stor, flyttes den sterkeste der opp én gruppe – appen sier hvem.", "Dagens økt: på 75 min er det stasjoner (8 min) og så spill på alle treningene i perioden. Før spillet er det 5 min drikkepause mens dere rigger spillbanene.", "Dagens økt: klokka øverst viser hva dere holder på med og hvor lang tid det er igjen. Den starter når siste gruppe er ropt opp («Start stasjonene»). Trykk «Varsle meg», så piper telefonen og skjermen blinker ved hvert bytte."], "feil": 0, "admin": ["Dagens økt: «Flytt og snu» på oversiktskartet – bytt plass på øvelsene, snu felt og spillbaner (↻) og dra mål dit du vil. Gjelder hele perioden. «Tilbake til automatisk» fjerner det.", "Dagens økt: i «Flytt og snu» trykker du på et mål og velger type – kjeglemål, lite mål/Bazooka eller 5er/7er-mål. Velg flere hvis flere fungerer. Kartet, kjeglepakken og stasjonskortet viser det du har valgt.", "Dagens økt: de største øvelsene står nå nederst på kartet. I «Flytt og snu» velger du hvor mange felt som står øverst og nederst, drar i de gule strekene for å gjøre feltene høyere eller bredere, og «Like brede felt» gjør feltene i hver rad like brede."], "show": {"Opprop: «+ Legg til spiller» nederst i listen. Skriv navnet, så havner spilleren i gruppa med lavest nivå. Blir den gruppa for stor, flyttes den sterkeste der opp én gruppe – appen sier hvem.": "ny-spiller", "Dagens økt: på 75 min er det stasjoner (8 min) og så spill på alle treningene i perioden. Før spillet er det 5 min drikkepause mens dere rigger spillbanene.": "okt", "Dagens økt: klokka øverst viser hva dere holder på med og hvor lang tid det er igjen. Den starter når siste gruppe er ropt opp («Start stasjonene»). Trykk «Varsle meg», så piper telefonen og skjermen blinker ved hvert bytte.": "klokka"}}, {"v": "", "date": "2026-11-01", "nytt": ["Opprop: «Nullstill gruppene» fjerner dagens grupper og «kom sent». Oppmøtet blir stående, og du kan dele inn på nytt.", "Treningene er på torsdager fra 5. november.", "Dagens økt: velg bane for øvelsene og for spillet (sted og hel/halv/kvart). Kartet, feltene, stasjonskortene og spillbanene tilpasser seg plassen.", "Opprop: knappen «Lim inn fra Spond» er fjernet. Se heller i Spond hvem som ikke kommer, og trykk dem bort i oppropet før trening.", "Dagens økt: blir stasjonsfeltene under halvparten av anbefalt størrelse fordi banen er for liten, kommer en advarsel med forslag om større del av banen.", "Dagens økt: stasjonene og spillet ligger nå i samme kart med knappene «Stasjoner» og «Spill» øverst, som ved felles øvelser.", "«Vis lagene» og «Vis gruppene» får plass på skjermen uten å bla: kartet krymper, så lagene og knappen alltid synes.", "Spill på halv bane: målene står over og under på kartet, og banene fyller hver sin firedel (ca. 30 × 23 m med 4 baner).", "Nytt: «Slik gjør du» i «Opprop» og «Dagens økt» viser hele prosessen steg for steg – fra «Jeg lager gruppene i dag» til «Vis lagene» – som øving med oppdiktede spillere. Ingenting lagres. «Hjelp» og «Vis meg» i «Hva er nytt» gjør det samme.", "Lagene: ingen «Innbytter»-merke ved navnene. Er det flere enn 5 på et lag eller ulikt antall, står det under lagene hvordan dere bytter – eller at én kan være joker."], "feil": 0, "show": {"Opprop: «Nullstill gruppene» fjerner dagens grupper og «kom sent». Oppmøtet blir stående, og du kan dele inn på nytt.": "nullstill", "Dagens økt: velg bane for øvelsene og for spillet (sted og hel/halv/kvart). Kartet, feltene, stasjonskortene og spillbanene tilpasser seg plassen.": "baner", "Dagens økt: stasjonene og spillet ligger nå i samme kart med knappene «Stasjoner» og «Spill» øverst, som ved felles øvelser.": "kart-knapper", "«Vis lagene» og «Vis gruppene» får plass på skjermen uten å bla: kartet krymper, så lagene og knappen alltid synes.": "vis-lagene", "Spill på halv bane: målene står over og under på kartet, og banene fyller hver sin firedel (ca. 30 × 23 m med 4 baner).": "kart-spill", "Nytt: «Slik gjør du» i «Opprop» og «Dagens økt» viser hele prosessen steg for steg – fra «Jeg lager gruppene i dag» til «Vis lagene» – som øving med oppdiktede spillere. Ingenting lagres. «Hjelp» og «Vis meg» i «Hva er nytt» gjør det samme.": "prosess", "Lagene: ingen «Innbytter»-merke ved navnene. Er det flere enn 5 på et lag eller ulikt antall, står det under lagene hvordan dere bytter – eller at én kan være joker.": "vis-lagene"}}, {"v": "", "date": "2026-10-30", "nytt": ["Spill: ingen joker lenger. Alle står i lagslistene, og ved oddetall får det ene laget én spiller mer (f.eks. 5 mot 4).", "Ny fane «Opprop»: alle spillerne i én liste. Trykk på navnet til den som ikke er her – navnet blir stående, og ingenting flytter seg mens du roper opp.", "«Ferdig – del inn i grupper» låser gruppene og viser dem én om gangen med kartet: gruppens felt er markert, navnene står med stor skrift. «Vis gruppene» står over gruppelisten i «Dagens økt».", "Kommer noen for sent: trykk på navnet i oppropet. En stor beskjed i gruppens farge viser hvilken gruppe, hvor og hvem som er trener – med kartet. Ingen andre flyttes.", "«Vis lagene» i spilldelen: én bane om gangen med banen markert på kartet, «Lag 1 · med vest» og «Lag 2 · uten vest» med stor skrift, og innbytterne merket."], "feil": 2, "show": {"Spill: ingen joker lenger. Alle står i lagslistene, og ved oddetall får det ene laget én spiller mer (f.eks. 5 mot 4).": "vis-lagene", "Ny fane «Opprop»: alle spillerne i én liste. Trykk på navnet til den som ikke er her – navnet blir stående, og ingenting flytter seg mens du roper opp.": "opprop-liste", "«Ferdig – del inn i grupper» låser gruppene og viser dem én om gangen med kartet: gruppens felt er markert, navnene står med stor skrift. «Vis gruppene» står over gruppelisten i «Dagens økt».": "opprop-ferdig", "Kommer noen for sent: trykk på navnet i oppropet. En stor beskjed i gruppens farge viser hvilken gruppe, hvor og hvem som er trener – med kartet. Ingen andre flyttes.": "sen", "«Vis lagene» i spilldelen: én bane om gangen med banen markert på kartet, «Lag 1 · med vest» og «Lag 2 · uten vest» med stor skrift, og innbytterne merket.": "vis-lagene"}}, {"v": "", "date": "2026-10-26", "nytt": ["«Komme til avslutning»: alle stasjonskortene har «Vis øvelsen».", "Ny øvelse i «Komme til avslutning»: «Vegg og skudd».", "«2 mot 1 mot mål» går i én kø, med samme rotasjon som de andre 2 mot 1-øvelsene.", "Fra Høst B brukes høyst 2 ekte mål (5er eller 7er) per trening. De andre stasjonene bruker kjeglemål.", "Grupper: «Lås gruppene» når du har ropt dem opp. Kommer noen senere, får bare den spilleren en gruppe, og ingen andre flyttes.", "Oversiktskartet: etiketten ved hver stasjon viser også hvor mange baller stasjonen trenger, med et lite fotball-ikon.", "Færre baller: spill bruker 2 baller per kamp (én i spill, én hos treneren), og køøvelser bruker 3.", "Grupper: knappen «Kopier oppsett» er fjernet. Alle ser gruppene i appen.", "Spill: ett mål i hver ende av banen i stedet for fire kjeglemål. Kjeglemål er nå 5 m brede."], "feil": 3, "admin": ["Årshjul: «Planlegg» på hver periode viser treningene i perioden slik de blir, og du kan bytte øvelser på forhånd.", "Årshjul: nytt antall baller gjelder fra neste periode. Perioden dere er i beholder stasjonene sine."], "show": {"Oversiktskartet: etiketten ved hver stasjon viser også hvor mange baller stasjonen trenger, med et lite fotball-ikon.": "kart-st", "Spill: ett mål i hver ende av banen i stedet for fire kjeglemål. Kjeglemål er nå 5 m brede.": "kart-spill"}}, {"v": "", "date": "2026-10-20", "nytt": ["Felles øvelser: kartet viser én øvelse om gangen. Trykk «Neste: øvelse 2» for å se hva som settes ut i drikkepausen.", "Felles øvelser: alle feltene er like store.", "To nye øvelser i «Spille oss fremover»: «Haien» og «Trafikklys». De kan velges som øvelse 1 i felles øvelser.", "Felles øvelser: spill er del 3 i oversiktskartet, etter øvelse 1 og 2. Trykk på navnet for å gå til stasjonskortet.", "Spill: maks 5 mot 5 og så store baner som mulig. Appen viser hvem som spiller på hvilken bane og hvem som er på lag sammen.", "Spill: hver bane har sin trener. Trenerne fordeles automatisk.", "Felles øvelser: trenerne bytter felt for hver trening, så alle får alle nivåene."], "feil": 1}, {"v": "", "date": "2026-10-13", "nytt": ["Begge 2 mot 1-øvelsene går i én kø, med fast rekkefølge for hvem som blir forsvarer.", "Treningene endrer seg gjennom temaet: de to første har spill på stasjonene, deretter kortere stasjoner og spill (75 min) eller felles øvelser for alle gruppene (60 min).", "Drikkepause etter hver andre stasjon.", "Kjeglepakker: appen lager pakkelisten selv og viser den ved hver stasjon på kartet.", "Ryddigere tidsplan: rigg på 10 minutter, og hvor lenge hver del varer står i et farget merke til høyre.", "«Vis øvelsen»: stasjonskortene i «Spille oss fremover» viser øvelsen som en animasjon.", "Samme farger på alle kort: blå angriper, rød forsvarer, gul joker/keeper/vegg og svart trener.", "«Hva er nytt»: her ser du hva som er endret i appen.", "Hver trener beholder øvelsen sin gjennom hele perioden, også når det kommer færre barn. Den som lager gruppene kan bytte trener på en stasjon."], "feil": 6, "admin": ["Felles øvelser: «2 mot 1 – Waves» kan velges sammen med «Før ballen over linja»."]}, {"v": "", "date": "2026-10-06", "nytt": [], "feil": 0, "admin": ["Importer et tidligere lagoppsett, så appen unngår å sette de samme spillerne sammen igjen."]}, {"v": "", "date": "2026-10-05", "nytt": ["Oppmøtet gjelder neste trening og nullstilles dagen etter, også for trenerne.", "Trenerne beholder stasjonen sin gjennom hele temaperioden."], "feil": 0}, {"v": "", "date": "2026-10-04", "nytt": ["1-ere står alltid foran 1½ – både når gruppene lages og når noen er borte.", "Flest spillere på de største banene.", "«Spill på stasjonene», flaten målt til 49,7 × 31,5 m, og tre nye øvelser for «Spille oss fremover».", "En øvelse du bytter, blir stående på samme stasjonsnummer.", "Samme øvelse kan ikke lenger havne på to stasjoner etter flere bytter."], "feil": 0}, {"v": "", "date": "2026-10-03", "nytt": ["Faste grupper med hele stallen, utjevning når noen er borte, og valg av trenere.", "Smartere utjevning: spillere flyttes via gruppene imellom, så hver havner nærmere sitt eget nivå."], "feil": 0, "admin": ["Delen for administrator på hjelpesiden vises bare når administratoren er logget inn.", "Knapp for å forkorte etternavn. Innliming fra Spond kjenner fortsatt igjen fullt navn."]}, {"v": "", "date": "2026-10-02", "nytt": ["Appen ligger på nett, og alle trenerne ser det samme uten egen konto.", "Én trener har ansvaret for å lage gruppene hver trening («Jeg lager gruppene i dag»).", "Brukerinstruksjonen «Slik bruker du appen» og en hjelp-knapp øverst til høyre.", "Ny tidsplan: 5 min rigg, stasjoner på minst 6 min, drikkepause, spill og samling uten minutter."], "feil": 0}];/*WN_LOG_END*/
+/*WN_LOG_START*/const WN_LOG=[{"v": "v106", "date": "", "nytt": ["Nytt format «Variasjon»: en trening utenom det faste opplegget, uten stasjoner. Hovedtreneren skriver opplegget i appen, og dere ser det under «Dagens økt». Oppropet er som før, og gruppene og spillet til slutt lages av appen når det er valgt."], "feil": 0, "show": {"Nytt format «Variasjon»: en trening utenom det faste opplegget, uten stasjoner. Hovedtreneren skriver opplegget i appen, og dere ser det under «Dagens økt». Oppropet er som før, og gruppene og spillet til slutt lages av appen når det er valgt.": "ingen"}}, {"v": "", "date": "2026-12-14", "nytt": ["Kortere «Dagens økt»: din egen stasjon står øverst (appen spør én gang hvem du er), oppsettet står på én linje («Endre»), og øvelsene er lukkede rader – trykk på en for å åpne kortet.", "Klokka har faste tider: rundene starter på faste klokkeslett, og spillet slutter alltid til planlagt tid. Starter dere sent, blir bare spillet kortere.", "Ny tidsplan: klokkeslett for hver runde, drikkepausene som en tynn linje, det som skjer nå, grønt med «NÅ», og det som er ferdig, samlet på én linje.", "Nytt utseende: rolige farger, gruppefargene bare der de hører hjemme, grønt bare på knappene, MS-logoen øverst og en ny mørk modus.", "Oppropet på én skjerm: navnene i tre kolonner, trenervalget som en liten knapp ved overskriften, og «Ferdig» står alltid nederst."], "feil": 1, "admin": ["Internkamper: velg format (3 mot 3, 4 mot 4, 5 mot 5) og antall baner. På «Automatisk» lager appen nivålag og velger format, baner og felt i midten selv, så ingen står som innbyttere.", "Sletter du en spiller, blir spilleren anonym i statistikken: tellingen per trening står, men ingenting kan kobles til barnet.", "Påminnelse i «Årshjul» ved sesongstart om å bytte lagkoden.", "«Statistikk» viser hvor ofte appen åpnes og hjelpen brukes per måned – uten å lagre hvem."], "show": {"Kortere «Dagens økt»: din egen stasjon står øverst (appen spør én gang hvem du er), oppsettet står på én linje («Endre»), og øvelsene er lukkede rader – trykk på en for å åpne kortet.": "din-stasjon", "Klokka har faste tider: rundene starter på faste klokkeslett, og spillet slutter alltid til planlagt tid. Starter dere sent, blir bare spillet kortere.": "klokka", "Ny tidsplan: klokkeslett for hver runde, drikkepausene som en tynn linje, det som skjer nå, grønt med «NÅ», og det som er ferdig, samlet på én linje.": "tidsplan", "Nytt utseende: rolige farger, gruppefargene bare der de hører hjemme, grønt bare på knappene, MS-logoen øverst og en ny mørk modus.": "okt", "Oppropet på én skjerm: navnene i tre kolonner, trenervalget som en liten knapp ved overskriften, og «Ferdig» står alltid nederst.": "opprop-liste"}}, {"v": "", "date": "2026-12-13", "nytt": ["Øvelser fra januar («Spille oss fremover» igjen): «Haien» er ny, de andre er kjente – litt vanskeligere nå. Tell portene i «Dribling gjennom porter», kjeglemålet i «Waves» er 2 m, veggene har to touch, og pasning inn i endesonen gir to poeng. «Enklere» på kortet er slik det var før."], "feil": 0, "show": {"Øvelser fra januar («Spille oss fremover» igjen): «Haien» er ny, de andre er kjente – litt vanskeligere nå. Tell portene i «Dribling gjennom porter», kjeglemålet i «Waves» er 2 m, veggene har to touch, og pasning inn i endesonen gir to poeng. «Enklere» på kortet er slik det var før.": "okt"}}, {"v": "", "date": "2026-11-26", "nytt": ["Oppropet: de som er borte, står også samlet nederst under «Borte». Kommer noen likevel, trykk på navnet der – da er spilleren med igjen, og du ser hvilken gruppe spilleren skal til. Navnene i lista over blir stående som før (streket over)."], "feil": 0, "admin": ["Statistikk: «Trenertimer» og «Snitt per trener» øverst, og timer per trener. En trening teller lengden (60 eller 75 min, det som er valgt i «Dagens økt») + 15 min oppmøte og rigg. Lengden kan rettes per trening.", "Statistikk: «Skriv ut til foreldremøte» – kryss av «Alle» eller punkt for punkt: blant annet barn per trening, barn per voksen, voksne som har vært trenere, trenertimer og temaene barna har trent på. Bare tall for hele laget, aldri navn, på norsk og engelsk."], "show": {"Oppropet: de som er borte, står også samlet nederst under «Borte». Kommer noen likevel, trykk på navnet der – da er spilleren med igjen, og du ser hvilken gruppe spilleren skal til. Navnene i lista over blir stående som før (streket over).": "sen"}, "feilAdmin": 1}, {"v": "", "date": "2026-11-25", "nytt": [], "feil": 0, "admin": ["Statistikk, del 1: appen lagrer nå hvem som var på hver trening (spillere og trenere) når oppmøtet nullstilles dagen etter. Ingenting synlig ennå – statistikk-fanen kommer snart.", "Ny fane «Statistikk»: oppmøte per spiller (lavest først, siste 4 treninger), per nivå (får vi med alle?), spillere per trening fordelt på nivå, og trenere. Nye spillere regnes fra dagen de ble lagt til. Treningene før statistikken startet hentes fra gruppene appen husker. Trykk på en trening for å rette den, føre inn en som mangler, eller merke den avlyst. Dagens trening vises så snart oppropet er ferdig."]}, {"v": "", "date": "2026-11-24", "nytt": [], "feil": 0, "admin": ["Dagens økt: nytt format «Internkamper». Velg lagene (fra «Lag», jevne lag, nivålag eller manuelt), så lager appen kampoppsettet på to baner, kamplengden og øvelsen for laget som står over. I «Flytt og snu» kan du flytte og snu feltet i midten og flytte målene eller endre måltype. Oppropet deler inn i lag, og klokka går runde for runde.", "Internkamper: nytt lagvalg «5 per lag». Appen lager så mange lag at alle spiller 5 mot 5 (noen lag får 6). Står to lag eller flere over samtidig, blir det to felt i midten med skudd hver sin retning – målene ytterst. Kamplengden blir minst 10 min med 6 lag eller flere. «Felt i midten» (Auto / 1 / 2) og øvelsen på hvert felt kan overstyres."]}, {"v": "", "date": "2026-11-10", "nytt": [], "feil": 0, "feilAdmin": 1}, {"v": "", "date": "2026-11-09", "nytt": ["Opprop: «+ Legg til spiller» nederst i listen. Skriv navnet, så havner spilleren i gruppa med lavest nivå. Blir den gruppa for stor, flyttes den sterkeste der opp én gruppe – appen sier hvem.", "Dagens økt: på 75 min er det stasjoner (8 min) og så spill på alle treningene i perioden. Før spillet er det 5 min drikkepause mens dere rigger spillbanene.", "Dagens økt: klokka øverst viser hva dere holder på med og hvor lang tid det er igjen. Den starter når siste gruppe er ropt opp («Start stasjonene»). Trykk «Varsle meg», så piper telefonen og skjermen blinker ved hvert bytte."], "feil": 0, "admin": ["Dagens økt: «Flytt og snu» på oversiktskartet – bytt plass på øvelsene, snu felt og spillbaner (↻) og dra mål dit du vil. Gjelder hele perioden. «Tilbake til automatisk» fjerner det.", "Dagens økt: i «Flytt og snu» trykker du på et mål og velger type – kjeglemål, lite mål/Bazooka eller 5er/7er-mål. Velg flere hvis flere fungerer. Kartet, kjeglepakken og stasjonskortet viser det du har valgt.", "Dagens økt: de største øvelsene står nå nederst på kartet. I «Flytt og snu» velger du hvor mange felt som står øverst og nederst, drar i de gule strekene for å gjøre feltene høyere eller bredere, og «Like brede felt» gjør feltene i hver rad like brede."], "show": {"Opprop: «+ Legg til spiller» nederst i listen. Skriv navnet, så havner spilleren i gruppa med lavest nivå. Blir den gruppa for stor, flyttes den sterkeste der opp én gruppe – appen sier hvem.": "ny-spiller", "Dagens økt: på 75 min er det stasjoner (8 min) og så spill på alle treningene i perioden. Før spillet er det 5 min drikkepause mens dere rigger spillbanene.": "okt", "Dagens økt: klokka øverst viser hva dere holder på med og hvor lang tid det er igjen. Den starter når siste gruppe er ropt opp («Start stasjonene»). Trykk «Varsle meg», så piper telefonen og skjermen blinker ved hvert bytte.": "klokka"}}, {"v": "", "date": "2026-11-01", "nytt": ["Opprop: «Nullstill gruppene» fjerner dagens grupper og «kom sent». Oppmøtet blir stående, og du kan dele inn på nytt.", "Treningene er på torsdager fra 5. november.", "Dagens økt: velg bane for øvelsene og for spillet (sted og hel/halv/kvart). Kartet, feltene, stasjonskortene og spillbanene tilpasser seg plassen.", "Opprop: knappen «Lim inn fra Spond» er fjernet. Se heller i Spond hvem som ikke kommer, og trykk dem bort i oppropet før trening.", "Dagens økt: blir stasjonsfeltene under halvparten av anbefalt størrelse fordi banen er for liten, kommer en advarsel med forslag om større del av banen.", "Dagens økt: stasjonene og spillet ligger nå i samme kart med knappene «Stasjoner» og «Spill» øverst, som ved felles øvelser.", "«Vis lagene» og «Vis gruppene» får plass på skjermen uten å bla: kartet krymper, så lagene og knappen alltid synes.", "Spill på halv bane: målene står over og under på kartet, og banene fyller hver sin firedel (ca. 30 × 23 m med 4 baner).", "Nytt: «Slik gjør du» i «Opprop» og «Dagens økt» viser hele prosessen steg for steg – fra «Jeg lager gruppene i dag» til «Vis lagene» – som øving med oppdiktede spillere. Ingenting lagres. «Hjelp» og «Vis meg» i «Hva er nytt» gjør det samme.", "Lagene: ingen «Innbytter»-merke ved navnene. Er det flere enn 5 på et lag eller ulikt antall, står det under lagene hvordan dere bytter – eller at én kan være joker."], "feil": 0, "show": {"Opprop: «Nullstill gruppene» fjerner dagens grupper og «kom sent». Oppmøtet blir stående, og du kan dele inn på nytt.": "nullstill", "Dagens økt: velg bane for øvelsene og for spillet (sted og hel/halv/kvart). Kartet, feltene, stasjonskortene og spillbanene tilpasser seg plassen.": "baner", "Dagens økt: stasjonene og spillet ligger nå i samme kart med knappene «Stasjoner» og «Spill» øverst, som ved felles øvelser.": "kart-knapper", "«Vis lagene» og «Vis gruppene» får plass på skjermen uten å bla: kartet krymper, så lagene og knappen alltid synes.": "vis-lagene", "Spill på halv bane: målene står over og under på kartet, og banene fyller hver sin firedel (ca. 30 × 23 m med 4 baner).": "kart-spill", "Nytt: «Slik gjør du» i «Opprop» og «Dagens økt» viser hele prosessen steg for steg – fra «Jeg lager gruppene i dag» til «Vis lagene» – som øving med oppdiktede spillere. Ingenting lagres. «Hjelp» og «Vis meg» i «Hva er nytt» gjør det samme.": "prosess", "Lagene: ingen «Innbytter»-merke ved navnene. Er det flere enn 5 på et lag eller ulikt antall, står det under lagene hvordan dere bytter – eller at én kan være joker.": "vis-lagene"}}, {"v": "", "date": "2026-10-30", "nytt": ["Spill: ingen joker lenger. Alle står i lagslistene, og ved oddetall får det ene laget én spiller mer (f.eks. 5 mot 4).", "Ny fane «Opprop»: alle spillerne i én liste. Trykk på navnet til den som ikke er her – navnet blir stående, og ingenting flytter seg mens du roper opp.", "«Ferdig – del inn i grupper» låser gruppene og viser dem én om gangen med kartet: gruppens felt er markert, navnene står med stor skrift. «Vis gruppene» står over gruppelisten i «Dagens økt».", "Kommer noen for sent: trykk på navnet i oppropet. En stor beskjed i gruppens farge viser hvilken gruppe, hvor og hvem som er trener – med kartet. Ingen andre flyttes.", "«Vis lagene» i spilldelen: én bane om gangen med banen markert på kartet, «Lag 1 · med vest» og «Lag 2 · uten vest» med stor skrift, og innbytterne merket."], "feil": 2, "show": {"Spill: ingen joker lenger. Alle står i lagslistene, og ved oddetall får det ene laget én spiller mer (f.eks. 5 mot 4).": "vis-lagene", "Ny fane «Opprop»: alle spillerne i én liste. Trykk på navnet til den som ikke er her – navnet blir stående, og ingenting flytter seg mens du roper opp.": "opprop-liste", "«Ferdig – del inn i grupper» låser gruppene og viser dem én om gangen med kartet: gruppens felt er markert, navnene står med stor skrift. «Vis gruppene» står over gruppelisten i «Dagens økt».": "opprop-ferdig", "Kommer noen for sent: trykk på navnet i oppropet. En stor beskjed i gruppens farge viser hvilken gruppe, hvor og hvem som er trener – med kartet. Ingen andre flyttes.": "sen", "«Vis lagene» i spilldelen: én bane om gangen med banen markert på kartet, «Lag 1 · med vest» og «Lag 2 · uten vest» med stor skrift, og innbytterne merket.": "vis-lagene"}}, {"v": "", "date": "2026-10-26", "nytt": ["«Komme til avslutning»: alle stasjonskortene har «Vis øvelsen».", "Ny øvelse i «Komme til avslutning»: «Vegg og skudd».", "«2 mot 1 mot mål» går i én kø, med samme rotasjon som de andre 2 mot 1-øvelsene.", "Fra Høst B brukes høyst 2 ekte mål (5er eller 7er) per trening. De andre stasjonene bruker kjeglemål.", "Grupper: «Lås gruppene» når du har ropt dem opp. Kommer noen senere, får bare den spilleren en gruppe, og ingen andre flyttes.", "Oversiktskartet: etiketten ved hver stasjon viser også hvor mange baller stasjonen trenger, med et lite fotball-ikon.", "Færre baller: spill bruker 2 baller per kamp (én i spill, én hos treneren), og køøvelser bruker 3.", "Grupper: knappen «Kopier oppsett» er fjernet. Alle ser gruppene i appen.", "Spill: ett mål i hver ende av banen i stedet for fire kjeglemål. Kjeglemål er nå 5 m brede."], "feil": 3, "admin": ["Årshjul: «Planlegg» på hver periode viser treningene i perioden slik de blir, og du kan bytte øvelser på forhånd.", "Årshjul: nytt antall baller gjelder fra neste periode. Perioden dere er i beholder stasjonene sine."], "show": {"Oversiktskartet: etiketten ved hver stasjon viser også hvor mange baller stasjonen trenger, med et lite fotball-ikon.": "kart-st", "Spill: ett mål i hver ende av banen i stedet for fire kjeglemål. Kjeglemål er nå 5 m brede.": "kart-spill"}}, {"v": "", "date": "2026-10-20", "nytt": ["Felles øvelser: kartet viser én øvelse om gangen. Trykk «Neste: øvelse 2» for å se hva som settes ut i drikkepausen.", "Felles øvelser: alle feltene er like store.", "To nye øvelser i «Spille oss fremover»: «Haien» og «Trafikklys». De kan velges som øvelse 1 i felles øvelser.", "Felles øvelser: spill er del 3 i oversiktskartet, etter øvelse 1 og 2. Trykk på navnet for å gå til stasjonskortet.", "Spill: maks 5 mot 5 og så store baner som mulig. Appen viser hvem som spiller på hvilken bane og hvem som er på lag sammen.", "Spill: hver bane har sin trener. Trenerne fordeles automatisk.", "Felles øvelser: trenerne bytter felt for hver trening, så alle får alle nivåene."], "feil": 1}, {"v": "", "date": "2026-10-13", "nytt": ["Begge 2 mot 1-øvelsene går i én kø, med fast rekkefølge for hvem som blir forsvarer.", "Treningene endrer seg gjennom temaet: de to første har spill på stasjonene, deretter kortere stasjoner og spill (75 min) eller felles øvelser for alle gruppene (60 min).", "Drikkepause etter hver andre stasjon.", "Kjeglepakker: appen lager pakkelisten selv og viser den ved hver stasjon på kartet.", "Ryddigere tidsplan: rigg på 10 minutter, og hvor lenge hver del varer står i et farget merke til høyre.", "«Vis øvelsen»: stasjonskortene i «Spille oss fremover» viser øvelsen som en animasjon.", "Samme farger på alle kort: blå angriper, rød forsvarer, gul joker/keeper/vegg og svart trener.", "«Hva er nytt»: her ser du hva som er endret i appen.", "Hver trener beholder øvelsen sin gjennom hele perioden, også når det kommer færre barn. Den som lager gruppene kan bytte trener på en stasjon."], "feil": 6, "admin": ["Felles øvelser: «2 mot 1 – Waves» kan velges sammen med «Før ballen over linja»."]}, {"v": "", "date": "2026-10-06", "nytt": [], "feil": 0, "admin": ["Importer et tidligere lagoppsett, så appen unngår å sette de samme spillerne sammen igjen."]}, {"v": "", "date": "2026-10-05", "nytt": ["Oppmøtet gjelder neste trening og nullstilles dagen etter, også for trenerne.", "Trenerne beholder stasjonen sin gjennom hele temaperioden."], "feil": 0}, {"v": "", "date": "2026-10-04", "nytt": ["1-ere står alltid foran 1½ – både når gruppene lages og når noen er borte.", "Flest spillere på de største banene.", "«Spill på stasjonene», flaten målt til 49,7 × 31,5 m, og tre nye øvelser for «Spille oss fremover».", "En øvelse du bytter, blir stående på samme stasjonsnummer.", "Samme øvelse kan ikke lenger havne på to stasjoner etter flere bytter."], "feil": 0}, {"v": "", "date": "2026-10-03", "nytt": ["Faste grupper med hele stallen, utjevning når noen er borte, og valg av trenere.", "Smartere utjevning: spillere flyttes via gruppene imellom, så hver havner nærmere sitt eget nivå."], "feil": 0, "admin": ["Delen for administrator på hjelpesiden vises bare når administratoren er logget inn.", "Knapp for å forkorte etternavn. Innliming fra Spond kjenner fortsatt igjen fullt navn."]}, {"v": "", "date": "2026-10-02", "nytt": ["Appen ligger på nett, og alle trenerne ser det samme uten egen konto.", "Én trener har ansvaret for å lage gruppene hver trening («Jeg lager gruppene i dag»).", "Brukerinstruksjonen «Slik bruker du appen» og en hjelp-knapp øverst til høyre.", "Ny tidsplan: 5 min rigg, stasjoner på minst 6 min, drikkepause, spill og samling uten minutter."], "feil": 0}];/*WN_LOG_END*/
 if(!WN_LOG.length) return;
 const KEY='g2018-sett-versjon';
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -4941,7 +5048,7 @@ body.ro .wn-admin,body.ro .wn-adminonly{display:none!important}
 const forCoach=r=>(r.nytt||[]).length>0||r.feil>0;
 function list(){
   return WN_LOG.map((r,i)=>`<section class="wn-ver${forCoach(r)?'':' wn-adminonly'}"><h3>${r.date?esc(dT(r.date)):'Nyeste versjon'}${i===0&&get()!==latest?'<span class="wn-new">Ny</span>':''}</h3><ul>${
-    (r.nytt||[]).map(t=>`<li>${esc(t)}${r.show&&r.show[t]&&window.G2018_VISMEG?` <button type="button" class="wn-show" data-show="${esc(r.show[t])}">Vis meg</button>`:''}</li>`).join('')}${(r.admin||[]).map(t=>`<li class="wn-admin"><span class="wn-tag">Admin</span> ${esc(t)}</li>`).join('')}${r.feil?`<li class="wn-fix">Retting av feil${r.feil>1?` (${r.feil} stk.)`:''}</li>`:''}${r.feilAdmin?`<li class="wn-fix wn-admin"><span class="wn-tag">Admin</span> Retting av feil${r.feilAdmin>1?` (${r.feilAdmin} stk.)`:''}</li>`:''}</ul></section>`).join('');
+    (r.nytt||[]).map(t=>`<li>${esc(t)}${r.show&&r.show[t]&&r.show[t]!=='ingen'&&window.G2018_VISMEG?` <button type="button" class="wn-show" data-show="${esc(r.show[t])}">Vis meg</button>`:''}</li>`).join('')}${(r.admin||[]).map(t=>`<li class="wn-admin"><span class="wn-tag">Admin</span> ${esc(t)}</li>`).join('')}${r.feil?`<li class="wn-fix">Retting av feil${r.feil>1?` (${r.feil} stk.)`:''}</li>`:''}${r.feilAdmin?`<li class="wn-fix wn-admin"><span class="wn-tag">Admin</span> Retting av feil${r.feilAdmin>1?` (${r.feilAdmin} stk.)`:''}</li>`:''}</ul></section>`).join('');
 }
 function init(){
   const top=document.querySelector('.wrap .top'); if(!top||document.getElementById('wnBtn')) return;
