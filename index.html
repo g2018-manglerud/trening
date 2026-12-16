@@ -2460,6 +2460,8 @@ function sizing(){
 function plan(){ const P=planBase(); const fo=(NX_ENV.wheelState().formats||{})[P.w.date];
   if(fo==='intern'&&!P.testMode&&!DEMO){   /* «Slik gjør du»-øvingen viser det vanlige formatet */ P.mode='intern'; P.fmtAuto=false; P.rig=5; P.intern=ikPlan(P); P.stMin=P.intern.len; }
   if(fo==='variasjon'&&!P.testMode&&!DEMO){   /* v106 (f107) */ P.mode='variasjon'; P.fmtAuto=false; P.rig=5; P.vr=vrCfg(P.w); P.intern=vrPlan(P);
+    /* Lagene og banene i spillet kan endres for dagen på spillkortet (økta); oppsettet er forhåndsvalget */
+    P.vrDef=P.vr; P.vr=Object.assign({},P.vr); if(P.intern.spLag) P.vr.spLag=P.intern.spLag; if(P.intern.baner!=null) P.vr.baner=P.intern.baner||null;
     P.vrDrk=P.vr.spill?3:0; P.vrA=Math.max(5,P.total-P.rig-(P.vr.spill?P.vr.spill+P.vrDrk:0)); P.stMin=P.vrA;
     /* Baner i spillet: automatisk (som vanlig) eller valgt (1–4) */
     P.vrAutoPit=P.pitches; if(P.vr.baner){ const k=P.vr.baner, n=P.sz.n, pb=Math.floor(n/k), pr=n%k; P.pitches=k; P.pitchSizes=Array.from({length:k},(_,i)=>pb+(i<pr?1:0)); } }
@@ -3662,7 +3664,7 @@ function vrPlan(P){
   const S0=NX_ENV.intern(), w=P.w, locked=!!(S0&&S0.day===w.date&&/^v-/.test(String(S0.src))&&Array.isArray(S0.teams));
   const teams=locked?S0.teams.map(t=>({name:t.name,ids:t.ids.slice()})):[];
   teams.forEach(t=>t.on=t.ids.filter(id=>NX_ENV.isPresent(id)&&byId(id)));
-  return {cfg:P.vr,grp:locked?String(S0.src).slice(2):P.vr.grp,locked,teams,late:locked?(S0.late||[]):[],names:teams.map(t=>t.name),T:teams.length,rounds:[],sits:[],mids:0,pitches:0,loose:[],empty:!locked};
+  return {cfg:P.vr,grp:locked?String(S0.src).slice(2):P.vr.grp,spLag:locked&&(S0.spLag==='niva'||S0.spLag==='bland')?S0.spLag:null,baner:locked&&[0,1,2,3,4].includes(S0.baner)?S0.baner:null,locked,teams,late:locked?(S0.late||[]):[],names:teams.map(t=>t.name),T:teams.length,rounds:[],sits:[],mids:0,pitches:0,loose:[],empty:!locked};
 }
 /* Låser dagens grupper (kalles fra oppropet). Blandet = like sterke grupper; etter nivå = spillerne på samme nivå sammen. */
 function vrLock(P,g){
@@ -3684,9 +3686,9 @@ function renderVaria(P,head){
     <div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Grupper:</b></span>${seg('vrGrp',VR_GRP,V.grp)}</div>
     ${V.grp!=='ingen'?`<div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Antall grupper:</b></span>${seg('vrN',[['','Auto ('+vrAutoN(npres)+')'],['2','2'],['3','3'],['4','4'],['5','5'],['6','6']],V.n||'')}</div>`:''}
     <div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Spill til slutt:</b></span>${seg('vrSp',[['0','Av'],['15','15 min'],['20','20 min'],['30','30 min']],V.spill)}</div>
-    ${V.spill?`<div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Lagene i spillet:</b></span>${seg('vrSpL',[['bland','Blandet'],['niva','Etter nivå']],V.spLag)}</div>`:''}
-    ${V.spill?`<div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Baner i spillet:</b></span>${seg('vrPit',[['','Auto ('+P.vrAutoPit+')'],['1','1'],['2','2'],['3','3'],['4','4']],V.baner||'')}</div>`:''}
-    <span class="hint">${V.grp==='ingen'?'Ingen grupper: oppropet er bare oppmøte.':V.grp==='niva'?'Etter nivå er forhåndsvalgt: spillere på samme nivå er sammen. Den som tar oppropet, kan velge blandet i stedet når oppropet er ferdig.':'Blandet er forhåndsvalgt: like sterke grupper. Den som tar oppropet, kan velge etter nivå i stedet når oppropet er ferdig.'}${V.spill?' Spillet til slutt får egne lag av alle som er her, uavhengig av gruppene: «Blandet» gir en blanding av nivåene på hver bane, «Etter nivå» samler de som er på samme nivå på samme bane.':''}${I.locked&&V.grp!=='ingen'?' Endrer du gruppene, må de deles inn på nytt i oppropet.':''}</span></div>`:'';
+    ${V.spill?`<div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Lagene i spillet:</b></span>${seg('vrSpL',[['bland','Blandet'],['niva','Etter nivå']],P.vrDef.spLag)}</div>`:''}
+    ${V.spill?`<div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Baner i spillet:</b></span>${seg('vrPit',[['','Auto ('+P.vrAutoPit+')'],['1','1'],['2','2'],['3','3'],['4','4']],P.vrDef.baner||'')}</div>`:''}
+    <span class="hint">${V.grp==='ingen'?'Ingen grupper: oppropet er bare oppmøte.':V.grp==='niva'?'Etter nivå er forhåndsvalgt: spillere på samme nivå er sammen. Den som tar oppropet, kan velge blandet i stedet når oppropet er ferdig.':'Blandet er forhåndsvalgt: like sterke grupper. Den som tar oppropet, kan velge etter nivå i stedet når oppropet er ferdig.'}${V.spill?' Spillet til slutt får egne lag av alle som er her, uavhengig av gruppene: «Blandet» gir en blanding av nivåene på hver bane, «Etter nivå» samler de som er på samme nivå på samme bane. Etter oppropet kan du og den som lager gruppene endre lagene og banene for dagen rett på spillkortet.':''}${I.locked&&V.grp!=='ingen'?' Endrer du gruppene, må de deles inn på nytt i oppropet.':''}</span></div>`:'';
   const fast=`<div class="vr-fast"><b>Variasjonstrening.</b> ${esc(VR_FAST)}</div>`;
   const txt=ED?`<label class="vr-lab" for="vrText"><b>Opplegget</b></label><textarea id="vrText" maxlength="3000" rows="7" placeholder="Hva skal dere gjøre? Øvelser, rekkefølge, hvem gjør hva. Ikke skriv barnas navn.">${esc(V.text)}</textarea><div class="hint noprint" id="vrSaved">Lagres når du trykker utenfor feltet. Trenerne ser teksten i appen.</div>`
     :V.text.trim()?`<div class="vr-lab"><b>Opplegget</b></div><div class="vr-txt">${esc(V.text)}</div>`:`<div class="hint">Hovedtreneren har ikke skrevet opplegget ennå.</div>`;
@@ -3709,9 +3711,10 @@ function renderVaria(P,head){
     cardsG=`<div class="cardwrap" style="width:100%;flex-direction:column;align-items:stretch;min-width:0"><h3 class="ikh">Gruppene</h3>${body}</div>`; }
   /* Spill til slutt */
   let game='';
-  if(V.spill){ const svg=gameDrawing(P), tms=gameTeams(P), area=P.pitchWH&&P.pitchWH.length?[...new Set(P.pitchWH)].join(' / ')+' m':undefined;
+  if(V.spill){ const svg=gameDrawing(P), tms=gameTeams(P),
+    vrTools=I.locked&&NX_ENV.canSess?`<div class="ikctl noprint" style="padding:6px 0"><div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Lagene:</b></span>${seg('vrSpL2',[['bland','Blandet'],['niva','Etter nivå']],V.spLag)}</div><div class="row" style="gap:8px;align-items:center"><span class="hint"><b>Baner:</b></span>${seg('vrPit2',[['0','Auto ('+P.vrAutoPit+')'],['1','1'],['2','2'],['3','3'],['4','4']],V.baner||0)}</div><span class="hint">Gjelder bare i dag. Lagene lages på nytt med en gang.</span></div>`:'', area=P.pitchWH&&P.pitchWH.length?[...new Set(P.pitchWH)].join(' / ')+' m':undefined;
     game=`<div class="cardwrap" style="width:100%"><article class="scard nx-fig" id="nx-fig-game"><div class="hd"><div style="display:flex;flex-direction:column;gap:4px"><div class="kick"><span class="stn">Spill til slutt</span></div><h3>Spillet de siste ${V.spill} min</h3>
-      <div class="meta">${esc(dTxt(w.date,{weekday:'long',day:'numeric',month:'long'}))} · ${esc(fieldLabel(P.fieldSp||P.fieldSt))}</div></div></div>${svg}${gameLegend(P)}
+      <div class="meta">${esc(dTxt(w.date,{weekday:'long',day:'numeric',month:'long'}))} · ${esc(fieldLabel(P.fieldSp||P.fieldSt))}</div></div></div>${vrTools}${svg}${gameLegend(P)}
       <div class="hint">${P.sz.n} spillere, maks 5 mot 5: ${esc(gameSummary(P))}.</div>${tms||'<div class="hint">Lagene kommer her når oppropet er ferdig.</div>'}</article></div>`+
       `<div class="cardwrap" id="nx-card-game" style="width:100%">${cardHtml(P.game,{tag:'Spill',minutes:V.spill,area})}</div>`; }
   $('sessCards').innerHTML=cardsG+game;
@@ -3722,6 +3725,8 @@ function renderVaria(P,head){
   document.querySelectorAll('#vrN button').forEach(b=>b.onclick=()=>setV(c=>{ if(b.dataset.v) c.n=Number(b.dataset.v); else delete c.n; }));
   document.querySelectorAll('#vrSp button').forEach(b=>b.onclick=()=>setV(c=>{ const v=Number(b.dataset.v); if(v) c.spill=v; else delete c.spill; },true));
   document.querySelectorAll('#vrSpL button').forEach(b=>b.onclick=()=>setV(c=>{ if(b.dataset.v==='niva') c.spLag='niva'; else delete c.spLag; },true));
+  document.querySelectorAll('#vrSpL2 button').forEach(b=>b.onclick=()=>NX_ENV.setInternS(x=>{ if(x) x.spLag=b.dataset.v; return x; }));
+  document.querySelectorAll('#vrPit2 button').forEach(b=>b.onclick=()=>NX_ENV.setInternS(x=>{ if(x) x.baner=Number(b.dataset.v); return x; }));
   document.querySelectorAll('#vrPit button').forEach(b=>b.onclick=()=>setV(c=>{ if(b.dataset.v) c.baner=Number(b.dataset.v); else delete c.baner; },true));
   const ta=$('vrText'); if(ta) ta.onchange=()=>{ const v=ta.value.slice(0,3000); NX_ENV.setVaria(w.date,c=>{ if(v.trim()) c.text=v; else delete c.text; },{keep:true,quiet:true}); const s=$('vrSaved'); if(s) s.textContent='Lagret ✓ Trenerne ser teksten i appen.'; };
   if($('vrCallBtn')) $('vrCallBtn').onclick=()=>NX_ENV.openCall('i');
