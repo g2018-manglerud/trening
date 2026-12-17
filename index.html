@@ -4740,7 +4740,8 @@ async function flushNow(){ clearTimeout(saveTimer); if(dirty) await flushShared(
 $('codeBtn').onclick=async()=>{
   const v=$('newCode').value.trim(), n=normCode(v), msg=$('codeMsg'), say=(t,c)=>{ msg.innerHTML=`<div class="${c||'hint'}">${t}</div>`; };
   const btn=$('codeBtn'), reset=()=>{ codeArm=null; btn.disabled=false; btn.textContent='Bytt lagkode'; };
-  if(MODE!=='shared'||!FB||!CUR_KEY||!CAN){ say('Lagkoden kan bare byttes i appen, av administrator. Her flyttes ingenting.','note'); return; }
+  if(!CAN){ say('Bare administrator kan bytte lagkoden.','note'); return; }
+  if(MODE!=='shared'||!FB||!CUR_KEY){ say('Dette er et testmiljø uten ekte data, så ingenting blir flyttet her. I appen flytter denne knappen hele laget til den nye koden.','note'); return; }   /* v107b */
   if(n.split('-').filter(Boolean).length<3||n.length<12){ say('Bruk minst tre ord, for eksempel tre ord med mellomrom.','note'); return; }
   const k=await teamKey(v); if(k===CUR_KEY){ say('Det er den samme koden som nå.','note'); return; }
   if(codeArm!==n){ codeArm=n; btn.textContent='Trykk igjen for å bytte til «'+v+'»'; say('Skriv ned den nye koden før du trykker. Den står ingen andre steder.');
