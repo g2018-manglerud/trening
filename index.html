@@ -621,6 +621,58 @@ body:not(.coach-open) #coachAtt{display:none}
 .roll .rall{align-self:flex-start;color:var(--link);text-decoration:none;font:600 14px var(--body);padding:8px 2px 0}
 #rollDone:has(#rollDoneBtn){position:sticky;bottom:0;z-index:15;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,var(--ground) 35%)}
 #rollDone #rollDoneBtn{width:100%;min-height:50px;font-size:17px}
+/* ===== v108: lukkede rader, ark og kalender (følger stilguiden) ===== */
+.sumrow{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;list-style:none}
+.sumrow::-webkit-details-marker{display:none}
+.sumrow::after,.lrow2::after{content:"";width:9px;height:9px;flex:none;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);margin:0 4px 0 auto;transition:transform .15s}
+details[open]>.sumrow::after{transform:rotate(45deg)}
+.sum-t{min-width:0;flex:1}
+.sum-t>b{display:block;font-size:16px;line-height:1.3}
+.sum-t>span{display:block;font-size:14px;color:var(--muted);line-height:1.35}
+.sum-t .warnt{color:var(--warn);font-weight:600}
+.lrow2{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 0;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:16px var(--body);cursor:pointer}
+.lrow2:first-child{border-top:0}
+.lrow2:disabled{cursor:default}.lrow2:disabled::after{visibility:hidden}
+.whp{border-top:1px solid var(--line)}
+.whp:first-child{border-top:0}
+.whp>.sumrow{padding:8px 0;min-height:56px}
+.whp.on>.sumrow{background:var(--now-bg);color:var(--now-ink);border-radius:10px;margin:0 -8px;padding:8px}
+.whp.on .sum-t>span{color:var(--now-ink)}
+.whp .wh-in{padding:4px 0 14px;display:flex;flex-direction:column;gap:12px}
+.wh-tr{display:flex;flex-direction:column}
+.wh-tr .lrow2{min-height:44px;padding:4px 0}
+.wh-tr .st{margin-left:auto;font-size:14px;color:var(--muted)}
+.wh-tr .st+*{margin-left:0}
+.wh-tr .lrow2:has(.st)::after{margin-left:0}
+.wh-tr .past{opacity:.55}
+.wh-tr .offd>span:first-child{text-decoration:line-through;color:var(--muted)}
+#view-aarshjul .linkbtn,#view-oppsett .linkbtn,.sheet .linkbtn.go,.calch .linkbtn,.linkbtn.go{color:var(--link);font:600 15px var(--body);text-decoration:none;min-height:44px;align-self:flex-start}
+.calch{display:flex;flex-direction:column}
+.calch>div{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);font-size:15px}
+.calnote{background:var(--warn-soft);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.4}
+.calnote b{color:var(--ink)}
+.sheet{z-index:66}
+.sheet-lg{max-width:520px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));gap:14px;max-height:92vh;overflow:auto}
+.sheet-lg h2{font-size:26px;line-height:1.1}
+.sheet-lg .btn{font-size:16px}
+.sheet-lg .btn.danger{align-self:stretch}
+.sheet-lg .linkbtn{align-self:center;min-height:44px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);min-width:0}
+.fr>.fld{flex:1 1 130px}
+.lrow2 .pn{flex:1;min-width:0;font-weight:500}.lrow2 .st2{font-size:14px;color:var(--muted)}.lrow2:has(.st2)::after{margin-left:0}
+.lvseg{display:flex}.lvseg button{flex:1;min-height:48px;font-size:17px}
+.tw-nav{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom,0px));background:var(--surface);padding:8px 0 calc(12px + env(safe-area-inset-bottom,0px));margin-bottom:-12px}.tw-nav .btn{flex:1}
+.tw-t .chip{min-height:44px;font-size:16px;padding:8px 16px}
+#coachList .btn,#coachList select{min-height:44px}
+#tHead h2{font-size:26px}
+.fld input,.fld select{font:600 16px var(--body);color:var(--ink);background:var(--surface);border:1px solid var(--btn-line);border-radius:10px;min-height:48px;padding:8px 10px;width:100%;text-align:left;-webkit-appearance:none;appearance:none}
+.fld select{-webkit-appearance:auto;appearance:auto}
+.fr{display:flex;gap:10px;flex-wrap:wrap}
+.say2{font-size:16px;line-height:1.4;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.say2.bad{background:var(--warn-soft);border-color:var(--warn)}
+.sheet-lg hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:64;max-width:520px;margin:0 auto;background:var(--pick);color:var(--pick-ink);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast button{background:none;border:0;color:inherit;font:700 16px var(--body);text-decoration:underline;min-height:44px;padding:0 6px;cursor:pointer}
 </style>
 
 <div class="wrap">
@@ -688,6 +740,7 @@ body:not(.coach-open) #coachAtt{display:none}
       
       <div id="attendance" class="hidden"></div><button type="button" id="noneBtn" hidden></button>
     </div>
+    <div id="calNote" class="hidden"></div>
     <div id="msg"></div>
     <div class="grp roll" id="rollCard"></div>
     <div id="rollDone" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -718,68 +771,37 @@ body:not(.coach-open) #coachAtt{display:none}
   <!-- ÅRSHJUL (bare eieren) -->
   <section id="view-aarshjul" class="hidden" style="flex-direction:column;gap:18px">
     <div class="panel" id="whNow"></div>
-    <div class="panel">
-      <div class="row spread"><h2>Øvelsesbank</h2><span class="hint" id="whExCount"></span></div>
+    <div class="panel" id="whPerPanel">
+      <h2>Periodene</h2>
+      <div id="whPeriods"></div>
+      <button class="linkbtn wh-add" type="button" id="whAddPer">+ Legg til en periode</button>
+    </div>
+    <details class="panel" id="whBank"><summary class="sumrow"><span class="sum-t"><b>Øvelsesbank</b><span id="whExCount"></span></span></summary>
       <div class="theme-row" id="whTheme"></div>
-      <div class="row spread wh-balls"><label for="whBalls"><b>Baller dere har</b></label>
-        <div class="row" style="gap:6px"><button class="btn small" type="button" id="whBallsMinus" aria-label="Én ball færre">−</button><input id="whBalls" type="number" inputmode="numeric" min="0" max="200" placeholder="?"><button class="btn small" type="button" id="whBallsPlus" aria-label="Én ball til">+</button></div></div>
-      <div class="hint" id="whBallsHint"></div>
-      <div id="whFixHint"></div>
       <div id="whExList"></div>
       <div id="whHidden"></div>
       <div class="hint">Ekte mål (5er eller 7er) brukes på høyst 2 stasjoner per trening – de andre bruker kjeglemål. Felles øvelser bruker alltid kjeglemål.</div>
-    </div>
-    <div class="cardwrap" id="whCardWrap" style="flex-direction:column;align-items:center;gap:10px"><div id="whCard" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px"></div></div>
-    <div class="panel">
-      <div class="row spread"><h2>Periodene</h2><button class="btn small hidden" type="button" id="whReset">Tilbake til auto</button></div>
-      <div class="hint">Temaet settes automatisk etter planen. Vil du bytte tema i en periode, velger du det her.</div>
-      <div id="whPeriods"></div>
-    </div>
+      <div class="cardwrap" id="whCardWrap" style="flex-direction:column;align-items:center;gap:10px"><div id="whCard" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px"></div></div>
+    </details>
   </section>
 
   <section id="view-lag" class="hidden" style="flex-direction:column;gap:18px">
-    <div class="panel">
-      <div class="row spread">
-        <div>
-          <div class="label">Kan spille</div>
-          <div class="count" id="tPresentCount">0</div>
-        </div>
-        <div class="row edit-only">
-          <button class="btn small" id="tAllBtn">Alle</button>
-          <button class="btn small" id="tNoneBtn">Ingen</button>
-          <button class="btn small" id="tFromTraining">Samme som trening</button>
-          <button class="btn small" id="tPasteToggle">Lim inn fra Spond</button>
-        </div>
-      </div>
-      <div id="tPastePanel" class="hidden" style="display:flex;flex-direction:column;gap:8px">
-        <label class="hint" for="tPasteBox">Lim inn navnene til de som har svart ja på kampen eller cupen i Spond.</label>
-        <textarea id="tPasteBox" placeholder="Emil Hansen&#10;Noah Berg&#10;…"></textarea>
-        <div class="row"><button class="btn" id="tPasteApply">Marker disse som tilgjengelige</button></div>
-        <div id="tPasteResult"></div>
-      </div>
-      <div id="tAttendance" style="display:flex;flex-direction:column;gap:12px"></div>
-    </div>
-
-    <div class="panel edit-only">
-      <label class="label" for="tLabel">Hva gjelder det</label>
-      <input type="text" id="tLabel" placeholder="Seriekamp, cup eller dato">
-      <div class="label">Lag som skal med</div>
-      <div class="chips" id="tActive"></div>
-      <div class="hint">Alle lag får en blanding av nivåer, så lagene blir omtrent like sterke. Lagoppsettet lagres automatisk under «Lagrede lagoppsett», med navnet du skriver over.</div>
-    </div>
-
+    <div class="row spread" id="tHead"><div><h2 id="tTitle"></h2><div class="hint" id="tSub"></div></div></div>
     <div class="row">
-      <button class="btn primary edit-only" id="tGenBtn">Lag lagene</button>
-      <button class="btn edit-only" id="tRegenBtn">Lag på nytt</button>
+      <button class="btn primary edit-only" id="tNewBtn">Lag nye lag</button>
       <button class="btn" id="tCopyBtn">Kopier som tekst</button>
       <button class="btn hidden" id="tXlsxBtn">Last ned Excel</button>
     </div>
     <div id="tMsg"></div>
     <textarea id="tCopyFallback" class="hidden" readonly></textarea>
-
     <div id="tUnassigned"></div>
     <div class="groups" id="teams"></div>
     <div class="hint" id="teamHint"></div>
+    <details class="panel edit-only" id="tAvail"><summary class="sumrow"><span class="sum-t"><b>Hvem kan spille</b><span id="tPresentCount"></span></span></summary>
+      <div class="hint">Den som ikke kan spille, vises som «borte» og beholder plassen på laget sitt.</div>
+      <div class="row"><button class="btn small" id="tAllBtn">Alle</button><button class="btn small" id="tNoneBtn">Ingen</button><button class="btn small" id="tFromTraining">Samme som trening</button></div>
+      <div id="tAttendance" style="display:flex;flex-direction:column;gap:12px"></div>
+    </details>
 
     <div class="panel">
       <h2>Lagrede lagoppsett</h2>
@@ -797,15 +819,6 @@ body:not(.coach-open) #coachAtt{display:none}
         </div>
       </details>
     </div>
-    <div class="panel edit-only">
-      <h2>Trenere og barn</h2>
-      <div class="hint">Velg barnet til hver trener. Når lagene lages, fordeles trenerbarna jevnt, og treneren følger barnet sitt.</div>
-      <div class="row">
-        <input type="text" id="newCoach" placeholder="Navn på trener" style="flex:1;min-width:160px">
-        <button class="btn" id="addCoach">Legg til</button>
-      </div>
-      <div class="plist" id="coachList"></div>
-    </div>
   </section>
 
   <!-- SPILLERE -->
@@ -819,19 +832,18 @@ body:not(.coach-open) #coachAtt{display:none}
       </div>
     </div>
     <div class="panel">
-      <div class="row spread"><h2 id="rosterTitle">Spillere</h2><span class="hint" id="levelHint">Bare du ser nivåene. Nivå 1 er sterkest. ½ betyr at spilleren kan gå i begge nivåene.</span></div>
+      <div class="row spread"><h2 id="rosterTitle">Spillere</h2><div class="seg" id="rosterSort" role="group" aria-label="Sorter"></div></div>
+      <span class="hint" id="levelHint">Trykk på en spiller for å endre navn eller nivå. Bare du ser nivåene. Nivå 1 er sterkest.</span>
       <div class="plist" id="roster"></div>
     </div>
     <div class="panel edit-only">
-      <h2>Importer eller kopier liste</h2>
-      <label class="hint" for="importBox">Én spiller per linje: navn, komma, nivå. For eksempel «Emil Hansen, 1» eller «Noah Berg, 1,5». Uten nivå får spilleren nivå 2.</label>
-      <textarea id="importBox"></textarea>
+      <h2>Trenere og barn</h2>
+      <div class="hint">Velg barnet til hver trener. Når lagene lages, fordeles trenerbarna jevnt, og treneren følger barnet sitt.</div>
       <div class="row">
-        <button class="btn" id="importAdd">Legg til i listen</button>
-        <button class="btn" id="importReplace">Erstatt hele listen</button>
-        <button class="btn" id="exportBtn">Vis nåværende liste</button>
+        <input type="text" id="newCoach" placeholder="Navn på trener" style="flex:1;min-width:160px">
+        <button class="btn" id="addCoach">Legg til</button>
       </div>
-      <div id="importMsg"></div>
+      <div class="plist" id="coachList"></div>
     </div>
   </section>
 
@@ -840,6 +852,14 @@ body:not(.coach-open) #coachAtt{display:none}
 
   <!-- INNSTILLINGER -->
   <section id="view-oppsett" class="hidden" style="flex-direction:column;gap:18px">
+    <div class="panel" id="fixPanel"><h2>Faste treninger</h2>
+      <div id="fixList"></div>
+      <div class="row"><button class="btn" type="button" id="fixAdd">+ Legg til fast trening</button></div></div>
+    <div class="panel" id="ballPanel">
+      <div class="row spread wh-balls"><label for="whBalls"><h2>Baller dere har</h2></label>
+        <div class="row" style="gap:6px"><button class="btn small" type="button" id="whBallsMinus" aria-label="Én ball færre">−</button><input id="whBalls" type="number" inputmode="numeric" min="0" max="200" placeholder="?"><button class="btn small" type="button" id="whBallsPlus" aria-label="Én ball til">+</button></div></div>
+      <div class="hint" id="whBallsHint"></div>
+      <div id="whFixHint"></div></div>
     <div class="panel" id="venuePanel"><h2>Baner</h2>
       <div class="hint">Størrelsen på hele banen. Halv og kvart bane regnes ut av seg selv. Kartet og stasjonskortene i «Dagens økt» bruker banen dere er på.</div>
       <div id="venueSizes" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -871,6 +891,17 @@ body:not(.coach-open) #coachAtt{display:none}
       <textarea id="migrateBox" placeholder='{"main": …}'></textarea>
       <div class="row"><button class="btn" id="migrateBtn" type="button">Flytt dataene hit</button></div>
       <div id="migrateMsg"></div>
+    </div>
+    <div class="panel edit-only" id="impPanel">
+      <h2>Importer eller kopier liste</h2>
+      <label class="hint" for="importBox">Én spiller per linje: navn, komma, nivå. For eksempel «Emil Hansen, 1» eller «Noah Berg, 1,5». Uten nivå får spilleren nivå 2.</label>
+      <textarea id="importBox"></textarea>
+      <div class="row">
+        <button class="btn" id="importAdd">Legg til i listen</button>
+        <button class="btn" id="importReplace">Erstatt hele listen</button>
+        <button class="btn" id="exportBtn">Vis nåværende liste</button>
+      </div>
+      <div id="importMsg"></div>
     </div>
     <div class="panel" id="namePanel">
       <h2>Spillernavn</h2>
@@ -1093,7 +1124,7 @@ function shortNames(list){
   pending.forEach(p=>out[p.id]=p.name);
   return out;
 }
-function renderAvail(box,map,after,ED){
+function renderAvail(box,map,after,ED,draft){
   box.innerHTML='';
   const ps=[...S.players].sort((a,b)=>a.name.localeCompare(b.name,'nb'));
   if(!ps.length) return;
@@ -1108,7 +1139,7 @@ function renderAvail(box,map,after,ED){
     letters[L].forEach(p=>{const on=!!map[p.id];const b=document.createElement('button');b.type='button';b.className='att';b.disabled=!ED;b.setAttribute('aria-pressed',String(on));
       
       b.innerHTML=`<span class="box" aria-hidden="true">${on?'<svg viewBox="0 0 12 12" width="10" height="10"><path d="M2 6.5 L5 9 L10 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</span><span>${esc(p.name)}</span>`;
-      b.onclick=()=>{if(!ED)return;if(map[p.id])delete map[p.id];else map[p.id]=true;after();save();render();};lc.appendChild(b);});
+      b.onclick=()=>{if(!ED)return;if(map[p.id])delete map[p.id];else map[p.id]=true;after();if(draft)return;save();render();};lc.appendChild(b);});
     row.appendChild(lc);c.appendChild(row);});
   box.appendChild(c);
 }
@@ -1378,7 +1409,7 @@ function unassignedNote(box,un,ctx,what){
   const ED=ctx==='g'?CANS:CAN;
   const G=ctx==='g';
   d.innerHTML=G?`<b>${un.length===1?'1 spiller er':un.length+' spillere er'} ikke i noen gruppe ennå.</b> De andre blir der de er. `
-    :`<b>${un.length} ${what}</b> `+(ED?'Trykk på navnet og deretter «Flytt hit», eller lag på nytt. ':'');
+    :`<b>${un.length} ${what}</b> `+(ED?'Trykk på navnet og deretter «Flytt hit». ':'');
   un.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='chip';b.setAttribute('aria-pressed','true');b.style.margin='4px 4px 0 0';
     b.innerHTML=`${CAN?dot(p.level):''}${esc(p.name)}`; if(sel===p.id&&selCtx===ctx){b.style.outline='2px solid var(--sel)';}
     b.disabled=!ED; b.onclick=()=>{if(!ED)return;if(G)manual=true;if(sel===p.id&&selCtx===ctx)sel=null;else{sel=p.id;selCtx=ctx;}rerender();};d.appendChild(b);});
@@ -1727,7 +1758,10 @@ function coachesFor(name){
 }
 function renderTeams(){
   const T=S.teams; const box=$('teams'); box.innerHTML='';
-  if(!T.current){ $('tUnassigned').innerHTML=''; $('teamHint').textContent=CAN?'Velg hvem som kan spille og hvilke lag som skal med, og trykk «Lag lagene».':'Lagene er ikke laget ennå.'; }
+  { const e=T.current&&T.history.find(x=>x.id===T.currentId), n=T.current?T.current.flat().filter(id=>byId(id)&&T.present[id]).length:0;
+    $('tTitle').textContent=T.current?(e?entryLabel(e):(T.label||'Lagene')):'Ingen lag ennå'; $('tSub').textContent=T.current?`${T.current.length} lag · ${n} spillere`:'';
+    $('tCopyBtn').classList.toggle('hidden',!T.current); $('tAvail').classList.toggle('hidden',!T.current); }
+  if(!T.current){ $('tUnassigned').innerHTML=''; $('teamHint').textContent=''; }
   else{
     $('teamHint').textContent=!CAN?'':'Overstyr: trykk på en spiller, og trykk så på en annen spiller for å bytte dem, eller på «Flytt hit» på et annet lag.';
     const inT=new Set(T.current.flat());
@@ -1754,7 +1788,7 @@ function renderTeams(){
 const openSaved=new Set();
 function renderSaved(){
   const T=S.teams, box=$('savedList'); box.innerHTML='';
-  if(!T.history.length){ box.innerHTML='<div class="hint">Ingen lagoppsett ennå. Trykk «Lag lagene», så dukker oppsettet opp her.</div>'; return; }
+  if(!T.history.length){ box.innerHTML='<div class="hint">Ingen lagoppsett ennå.</div>'; return; }
   [...T.history].reverse().forEach(e=>{
     const d=document.createElement('details'); d.className='saved'; if(openSaved.has(e.id)) d.open=true;
     d.addEventListener('toggle',()=>{ if(d.open) openSaved.add(e.id); else openSaved.delete(e.id); });
@@ -1801,13 +1835,7 @@ function renderTeamSetup(){
   const T=S.teams;
   renderAvail($('tAttendance'),T.present,()=>{cleanTeams();},CAN);
   const n=teamPresent().length;
-  $('tPresentCount').innerHTML=`${n} <small>av ${S.players.length} spillere</small>`;
-  if(document.activeElement!==$('tLabel')) $('tLabel').value=T.label||'';
-  const act=$('tActive');act.innerHTML='';
-  T.names.forEach(nm=>{const b=document.createElement('button');b.type='button';b.className='chip';b.disabled=!CAN;
-    b.innerHTML=`<span class="dot" style="background:${teamBib(nm).c};box-shadow:0 0 0 1px var(--line)"></span>${esc(nm.split(/\s+/).pop())}`;
-    b.setAttribute('aria-pressed',String(!!T.active[nm]));
-    b.onclick=()=>{if(!CAN)return;T.active[nm]=!T.active[nm];save();renderTeamSetup();};act.appendChild(b);});
+  $('tPresentCount').textContent=`${n} av ${S.players.length} spillere`;
   const cl=$('coachList');cl.innerHTML='';
   const sortedPlayers=[...S.players].sort((a,b)=>a.name.localeCompare(b.name,'nb'));
   T.coaches.forEach(co=>{const r=document.createElement('div');r.className='prow';r.innerHTML=`<span class="pn">${esc(co.name)}</span>`;
@@ -1819,21 +1847,30 @@ function renderTeamSetup(){
     d.onclick=()=>{if(confirmKey!==key){confirmKey=key;renderTeamSetup();return;}T.coaches=T.coaches.filter(x=>x.id!==co.id);Object.keys(T.assign).forEach(k=>T.assign[k]=T.assign[k].filter(x=>x!==co.id));confirmKey=null;save();renderTeamSetup();renderTeams();};
     r.appendChild(d);cl.appendChild(r);});
 }
+let rosterBy='navn';
+/* v108 (f115): navn, nivå og sletting for én spiller. Ingenting endres før «Lagre». */
+function playerSheet(id){
+  const p=byId(id); if(!p||!CAN) return; let lv=p.level;
+  const o=sheet('plSheet',`<label class="fld">Navn<input type="text" id="plName" value="${esc(p.name)}" autocomplete="off"></label><div class="fld">Nivå<div class="seg lvseg" id="plLv"></div></div>
+    <div class="hint">Nivå 1 er sterkest. ½ betyr at spilleren kan gå i begge nivåene.</div><div class="say2 bad" id="plMsg" hidden></div>
+    <button type="button" class="btn primary" id="plOk">Lagre</button><button type="button" class="btn danger" id="plDel">Slett spilleren</button><button type="button" class="linkbtn" data-x>Avbryt</button>`);
+  const seg=()=>levelSeg($('plLv'),lv,l=>{ lv=l; seg(); },S.settings.levels); seg();
+  $('plOk').onclick=()=>{ const n=$('plName').value.trim().replace(/\s+/g,' '), twin=S.players.find(x=>x.id!==id&&norm(x.name)===norm(n));
+    if(!n||twin){ $('plMsg').hidden=false; $('plMsg').textContent=n?`«${twin.name}» finnes fra før.`:'Skriv et navn.'; return; }
+    p.name=n; p.level=lv; o.remove(); save(); render(); };
+  $('plDel').onclick=()=>{ if($('plDel').dataset.c!=='1'){ $('plDel').dataset.c='1'; $('plDel').textContent='Bekreft: slett '+p.name; return; }
+    S.players=S.players.filter(x=>x.id!==id); statsAnon(); if(S.added) S.added=S.added.filter(a=>a.id!==id); delete S.present[id]; delete S.teams.present[id]; cleanGroups(); cleanTeams(); o.remove(); save(); render(); };
+}
 function renderRoster(){
   $('rosterTitle').textContent=`Spillere (${S.players.length})`;
   const box=$('roster'); box.innerHTML='';
   $('levelHint').classList.toggle('hidden',!CAN);
-  [...S.players].sort((a,b)=>(CAN?a.level-b.level:0)||a.name.localeCompare(b.name,'nb')).forEach(p=>{
-    const r=document.createElement('div');r.className='prow';
-    r.innerHTML=`<span class="pn">${CAN?dot(p.level):''}${esc(p.name)}</span>`;
-    if(!CAN){box.appendChild(r);return;}
-    const seg=document.createElement('div');seg.className='seg';
-    levelSeg(seg,p.level,l=>{p.level=l;save();render();},S.settings.levels);
-    const del=document.createElement('button');del.type='button';del.className='btn small danger';
-    const key='del-'+p.id; del.textContent=confirmKey===key?'Bekreft sletting':'Slett';
-    del.onclick=()=>{ if(confirmKey!==key){confirmKey=key;renderRoster();return;}
-      S.players=S.players.filter(x=>x.id!==p.id);statsAnon();if(S.added)S.added=S.added.filter(a=>a.id!==p.id);delete S.present[p.id];delete S.teams.present[p.id];confirmKey=null;cleanGroups();cleanTeams();save();render();};
-    r.appendChild(seg);if(CAN)r.appendChild(del);box.appendChild(r);
+  const byLv=CAN&&rosterBy==='niva';
+  { const s=$('rosterSort'); s.classList.toggle('hidden',!CAN); s.innerHTML=[['navn','Navn'],['niva','Nivå']].map(([k,t])=>`<button type="button" data-k="${k}" aria-pressed="${rosterBy===k}">${t}</button>`).join(''); s.querySelectorAll('button').forEach(b=>b.onclick=()=>{ rosterBy=b.dataset.k; renderRoster(); }); }
+  [...S.players].sort((a,b)=>(byLv?a.level-b.level:0)||a.name.localeCompare(b.name,'nb')).forEach(p=>{
+    const r=document.createElement('button'); r.type='button'; r.className='lrow2'; r.disabled=!CAN; r.dataset.id=p.id;
+    r.innerHTML=`<span class="pn">${CAN?dot(p.level):''}${esc(p.name)}</span>${CAN?`<span class="st2">Nivå ${fmt(p.level)}</span>`:''}`;
+    r.onclick=()=>playerSheet(p.id); box.appendChild(r);
   });
   if(!S.players.length) box.innerHTML='<div class="hint">Ingen spillere ennå. Legg til over, eller importer en liste.</div>';
 }
@@ -1878,6 +1915,8 @@ function renderVenueSettings(){
   d.querySelectorAll('select').forEach(x=>x.onchange=()=>{ const k=x.dataset.dp||x.dataset.dq, n=JSON.parse(JSON.stringify(def));
     if(x.dataset.dp) n[k].place=x.value; else n[k].part=x.value; S.settings.venueDefault=n; save(); render(); });
 }
+let tabSeen=null;
+function showTab(){ if(tabSeen===tab) return; tabSeen=tab; const b=$('tab-'+tab), t=b&&b.parentElement; if(t) t.scrollLeft=Math.max(0,b.offsetLeft-t.offsetLeft-(t.clientWidth-b.offsetWidth)/2); }
 function render(){
   calSync();
   if(MODE==='shared') CANS=CAN||leadIsMe();
@@ -1896,9 +1935,10 @@ function render(){
   if(!CAN && !['trening','ovelser'].includes(tab)) tab='trening';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));
   ['trening','ovelser','aarshjul','lag','spillere','statistikk','oppsett'].forEach(t=>{const v=$('view-'+t);v.classList.toggle('hidden',t!==tab);if(t===tab)v.style.display='flex';else v.style.display='';});
+  showTab();
   $('sampleNote').classList.toggle('hidden',!S.sample||!CAN||MODE==='loading');
   dailyReset();
-  renderAttendance();renderGroups();renderRoll();if($('fixedBox')) $('fixedBox').classList.toggle('hidden',!CAN);renderTeamSetup();renderTeams();renderSelBar();renderRoster();renderSettings();renderExercises();renderWheel();NX.renderCoaches();renderStats();
+  renderAttendance();renderGroups();renderRoll();if($('fixedBox')) $('fixedBox').classList.toggle('hidden',!CAN);renderTeamSetup();renderTeams();renderSelBar();renderRoster();renderSettings();renderExercises();renderWheel();renderBalls();renderFixed();calNote();NX.renderCoaches();renderStats();
 }
 /* ---------- Statistikk (v101, bare administrator) ----------
    Data: S.stats = [{d, p:[spiller-id], c:[trenernavn], src}] i session/current (lagres fra v100 når oppmøtet nullstilles).
@@ -2390,35 +2430,42 @@ document.addEventListener('click',ev=>{
   animPlay(card,e,first,last+1);
 });
 const exThemes=e=>[e.theme].concat(e.also||[]);
+/* Baller (v108: under Innstillinger) */
+function renderBalls(){
+  if(tab!=='oppsett') return; const balls=ballsNow();
+  if(document.activeElement!==$('whBalls')) $('whBalls').value=balls===null?'':balls;
+  $('whFixHint').innerHTML=fixHint();
+  if($('whFixNow')) $('whFixNow').onclick=()=>{ const now=wheelNow(); if(now.p&&S.settings.fix&&S.settings.fix[now.p.id]){ delete S.settings.fix[now.p.id].balls; if(!Object.keys(S.settings.fix[now.p.id]).length) delete S.settings.fix[now.p.id]; } save(); render(); };
+  $('whBallsHint').textContent=`«Dagens økt» velger stasjoner som til sammen holder seg innenfor ${balls} baller. Regnet med ${Math.ceil(Math.max(S.players.length,10)/groupCountFor(Math.max(S.players.length,10),S.settings.groups))} spillere i gruppa.`;
+}
 function renderWheel(){
   if(tab!=='aarshjul') return;
   if(!S.wheel||typeof S.wheel!=='object') S.wheel={themes:{}};
   if(!S.wheel.themes) S.wheel.themes={};
   const now=wheelNow();
   // --- nå ---
-  let h='';
+  let h=''; const klN=now.date?startTimeFor(now.date):null, dN=now.date?esc(cap(dText(now.date,{weekday:'long',day:'numeric',month:'long'}))):'', edN=now.date&&!(now.isToday&&calDone(now.date))?`<button type="button" class="btn small" id="whEdit">Endre</button>`:'', uN=now.date?`<div class="hint">${[kl(klN),'uke '+wkOf(now.date).w].filter(Boolean).join(' · ')}</div>`:'';
   if(now.kind==='in'){
     const t=periodTheme(now.p);
     const when=now.isToday?'I dag':'Neste trening';
-    h+=`<div class="label">${when}</div><div class="wh-date">${esc(cap(dText(now.date,{weekday:'long',day:'numeric',month:'long'})))} · uke ${wkOf(now.date).w}</div>`;
+    h+=`<div class="label">${when}</div><div class="row spread" style="flex-wrap:nowrap"><div><div class="wh-date">${dN}</div>${uN}</div>${edN}</div>`;
     if(t===null) h+=`<div class="wh-theme"><span class="wh-sw" style="background:var(--muted)"></span>Sommeravslutning – mye spill og moro</div>`;
     else h+=`<div class="wh-theme"><span class="wh-sw" style="background:${TCOL[t]}"></span>${esc(TFULL[t])}</div><div>Trening ${now.i+1} av ${now.n} i perioden «${esc(now.p.name)}».</div><div class="hint"><b>Fokus å si til barna:</b> ${esc(TFOCUS[t])}</div>`;
   } else if(now.kind==='before'||now.kind==='pause'){
     const t=periodTheme(now.p);
-    h+=`<div class="label">${now.kind==='before'?'Årshjulet starter':'Pause'}</div><div class="wh-date">${esc(cap(dText(now.date,{weekday:'long',day:'numeric',month:'long'})))}</div>`;
-    h+=`<div class="wh-theme"><span class="wh-sw" style="background:${TCOL[t]}"></span>${esc(TFULL[t])}</div>`;
+    h+=`<div class="label">${now.kind==='before'?'Årshjulet starter':'Neste trening'}</div><div class="row spread" style="flex-wrap:nowrap"><div><div class="wh-date">${dN}</div>${uN}</div>${edN}</div>`;
+    h+=t===null?`<div class="wh-theme">Mye spill og moro</div>`:`<div class="wh-theme"><span class="wh-sw" style="background:${TCOL[t]}"></span>${esc(TFULL[t])}</div>`;
+    if(now.kind==='pause') h+=`<div>Første trening i «${esc(now.p.name)}».</div>`;
     if(now.kind==='before') h+=`<div class="hint">Treningen ${esc(dText(now.trainDate,{weekday:'long',day:'numeric',month:'long'}))} er før første periode. Dere fortsetter med temaet dere har nå.</div>`;
-  } else h+=`<div class="label">Årshjulet</div><div class="wh-date">Planen går til desember 2027</div>`;
-  // stripe over alle perioder
+  } else h+=`<div class="label">Årshjulet</div><div class="wh-date">Planen er ferdig</div><div class="hint">Legg til en periode under for å fortsette.</div>`;
+  h+=calChanges();
   const cur=now.p?now.p.id:null;
-  h+=`<div class="wh-strip" aria-hidden="true">${WHEEL.map(p=>{const t=periodTheme(p);const n=Math.max(1,Math.round((new Date(p.end)-new Date(p.start))/6048e5));return `<span class="${p.id===cur?'on':''}" style="flex:${n} 1 0;background:${t===null?'var(--line)':TCOL[t]}" title="${esc(p.name)}"></span>`;}).join('')}</div>`;
-  h+=`<div class="wh-strip-lbl"><span>Høst 2026</span><span>Vår 2027</span><span>Høst 2027</span></div>`;
-  h+=`<div class="wh-legend">${TFULL.map((n,i)=>`<span><span class="wh-sw" style="background:${TCOL[i]}"></span>${esc(THEMES[i])}</span>`).join('')}</div>`;
   /* v105 (f102): påminnelse om ny lagkode ved sesongstart (uke 51–4 før vårsesongen, uke 32–37 før høstsesongen) */
   { const W=wkOf(todayStr()), y=W.y, w=W.w, key=w>=30&&w<=40?y+'-h':(w>=50?(y+1)+'-v':y+'-v');
     if((w>=51||w<=4||(w>=32&&w<=37))&&((S.settings||{}).codeSeason!==key))
       h=`<div class="note" id="whCode"><b>Sesongstart: ny lagkode.</b> Bytt lagkoden under «Innstillinger» → «Bytt lagkode», så trenere som har sluttet, ikke kommer inn i appen. Gi så den nye koden til trenerne som er med videre.<div class="row" style="margin-top:8px"><button type="button" class="btn small" id="whCodeDone">Gjort</button></div></div>`+h; }
   $('whNow').innerHTML=h;
+  calBind(now);
   if($('whCodeDone')) $('whCodeDone').onclick=()=>{ const W=wkOf(todayStr()), y=W.y, w=W.w; S.settings.codeSeason=w>=30&&w<=40?y+'-h':(w>=50?(y+1)+'-v':y+'-v'); save(); renderWheel(); };
 
   // --- øvelser til perioden ---
@@ -2428,14 +2475,9 @@ function renderWheel(){
   [[-1,'Alle']].concat(THEMES.map((t,i)=>[i,t+(i===defT?' (nå)':'')])).forEach(([i,t])=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=t;
     b.setAttribute('aria-pressed',String(pickT===i));b.onclick=()=>{whPick=i;whCardId=null;renderWheel();};tf.appendChild(b);});
   const balls=Number.isInteger(S.settings.balls)?S.settings.balls:NX.DEF_BALLS;
-  $('whBalls').value=balls===null?'':balls;
-  $('whFixHint').innerHTML=fixHint();
-  if($('whFixNow')) $('whFixNow').onclick=()=>{ const now=wheelNow(); if(now.p&&S.settings.fix&&S.settings.fix[now.p.id]){ delete S.settings.fix[now.p.id].balls; if(!Object.keys(S.settings.fix[now.p.id]).length) delete S.settings.fix[now.p.id]; } save(); render(); };
   const all=ALLEX().filter(e=>pickT<0||exThemes(e).includes(THEMES[pickT]));
   const fits=e=>balls===null||ballsNeeded(e)<=balls;
   const shown=all.filter(e=>whShowAll||fits(e)), hidden=all.filter(e=>!fits(e));
-  $('whBallsHint').innerHTML=balls===null?'Skriv inn hvor mange baller dere har, så skjules øvelser dere ikke har nok baller til.'
-    :`Ballene er regnet per stasjon, med ${Math.ceil(Math.max(S.players.length,10)/groupCountFor(Math.max(S.players.length,10),S.settings.groups))} spillere i gruppa. «Dagens økt» velger stasjoner som til sammen holder seg innenfor ${balls} baller.`;
   const box=$('whExList'); box.innerHTML='';
   CATS.forEach(c=>{
     const list=shown.filter(e=>e.cat===c); if(!list.length) return;
@@ -2458,32 +2500,229 @@ function renderWheel(){
   $('whCard').innerHTML=ce?cardHtml(ce,{goalInfo:true})+`<div class="row noprint" style="justify-content:center"><button class="btn" type="button" id="whPrint">Skriv ut kortet</button></div><div class="hint noprint" id="whPrintHint" style="text-align:center"></div>`:'';
   if($('whPrint')) $('whPrint').onclick=()=>{const c=$('whCard').querySelector('.scard');const d=document.createElement('div');d.className='cards';d.appendChild(c.cloneNode(true));NX.printDoc(d,`Øvelse ${ce.title}.html`,'whPrintHint');};
 
-  // --- periodene ---
-  const pb=$('whPeriods'); pb.innerHTML='';
-  const nw=nextWed();
-  WHEEL.forEach(p=>{
-    if(p.pauseBefore){const d=document.createElement('div');d.className='wh-pause';d.textContent=p.pauseBefore;pb.appendChild(d);}
-    const ds=periodDates(p), t=periodTheme(p), past=ds[ds.length-1]<nw, on=cur===p.id;
-    const row=document.createElement('div');row.className='wh-row'+(past?' past':'')+(on?' on':'');
-    const info=`<div class="wh-pinfo"><div><span class="wh-sw" style="background:${t===null?'var(--muted)':TCOL[t]}"></span><b>${esc(p.name)}</b>${on?' <span class="badge">nå</span>':''}${past?' <span class="hint">ferdig</span>':''}</div>
-      <div class="hint">${weeksTxt(p)} · ${esc(dText(ds[0]))}${ds.length>1?' – '+esc(dText(ds[ds.length-1])):''} ${p.start.slice(0,4)} · ${ds.length} ${ds.length===1?'trening':'treninger'}</div></div>`;
-    row.innerHTML=info;
-    if(p.t===null){const s=document.createElement('div');s.className='hint';s.textContent='Mye spill';row.appendChild(s);}
-    else{
-      const sel=document.createElement('select');sel.setAttribute('aria-label','Tema for '+p.name);
-      const ov=S.wheel.themes[p.id];
-      sel.innerHTML=`<option value="">Auto: ${esc(THEMES[p.t])}</option>`+THEMES.map((n,i)=>i===p.t?'':`<option value="${i}" ${ov===i?'selected':''}>${esc(n)}</option>`).join('');
-      sel.onchange=()=>{ if(sel.value==='') delete S.wheel.themes[p.id]; else S.wheel.themes[p.id]=Number(sel.value); save(); render(); };
-      row.appendChild(sel);
-      if(!past){ const b=document.createElement('button'); b.type='button'; b.className='btn small'; b.textContent='Planlegg';
-        b.title='Se og sett sammen øvelsene i perioden'; b.setAttribute('aria-label','Planlegg øvelsene i '+p.name);
-        b.onclick=()=>{ const d=on?(ds.find(x=>x>=nw)||ds[0]):ds[0]; NX.preview(d); tab='ovelser'; render(); window.scrollTo(0,0); };
-        row.appendChild(b); }
-    }
-    pb.appendChild(row);
-  });
-  const nOv=Object.keys(S.wheel.themes).length;
-  $('whReset').classList.toggle('hidden',!nOv);
+  renderPeriods(cur);
+}
+/* ---------- Endre datoer, perioder og faste treninger (v108, f119–f122) ---------- */
+const dLong=s=>dText(s,{weekday:'long',day:'numeric',month:'long'}), dDay=s=>dText(s,{day:'numeric',month:'long'});
+const listTxt=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' og '+a[a.length-1];
+/* «7. og 14. januar» */
+const datesTxt=ds=>{ const m={}; ds.forEach(d=>{ const k=dText(d,{month:'long'}); (m[k]=m[k]||[]).push(Number(d.slice(8))+'.'); }); return listTxt(Object.entries(m).map(([k,a])=>listTxt(a)+' '+k)); };
+function sheet(id,html){
+  const o0=$(id); if(o0) o0.remove(); const o=document.createElement('div'); o.id=id; o.className='sheet dyn'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true');
+  o.innerHTML=`<div class="sheet-box sheet-lg">${html}</div>`; o.addEventListener('click',e=>{ if(e.target===o||e.target.closest('[data-x]')) o.remove(); }); document.body.appendChild(o); return o;
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.querySelectorAll('.sheet.dyn').forEach(o=>o.remove()); });
+let toastT=null;
+function toast(txt,undo){ const o=$('toast'); if(o) o.remove(); clearTimeout(toastT); const d=document.createElement('div'); d.id='toast'; d.className='toast noprint'; d.setAttribute('role','status');
+  d.innerHTML=`<span>${esc(txt)}</span>${undo?'<button type="button">Angre</button>':''}`; if(undo) d.querySelector('button').onclick=()=>{ d.remove(); undo(); }; document.body.appendChild(d); toastT=setTimeout(()=>d.remove(),undo?9000:4500); }
+const wheelS=()=>{ if(!S.wheel||typeof S.wheel!=='object') S.wheel={themes:{}}; if(!S.wheel.themes) S.wheel.themes={}; return S.wheel; };
+/* Er oppropet tatt den dagen? Da er treningen låst. */
+const calDone=d=>d<todayStr()||(d===todayStr()&&((S.lock&&S.lock.day===d)||(S.intern&&S.intern.day===d&&(S.intern.teams||[]).length>0)||(S.stats||[]).some(x=>x.d===d&&x.src!=='avlyst'&&x.src!=='mangler')));
+/* Valgene som hører til en dato (format, internkamper, variasjon, bane), følger treningen når den flyttes. */
+function moveDay(a,b){ const W=wheelS(); ['formats','varia','intern'].forEach(k=>{ const m=W[k]; if(!m||m[a]===undefined) return; m[b]=m[a]; delete m[a]; }); ['venue','intern'].forEach(k=>{ if(S[k]&&S[k].day===a) S[k].day=b; }); }
+function calApply(list){
+  const W=wheelS(), g=uid(); W.cal=Array.isArray(W.cal)?W.cal:[];
+  list.forEach(c=>{ W.cal.push(Object.assign({id:uid(),g},c)); if(c.k==='flytt') moveDay(c.d,c.to);
+    if(c.k==='avlys'&&!(S.stats||[]).some(x=>x.d===c.d&&x.src!=='mangler')) S.stats=stSort((S.stats||[]).filter(x=>x.d!==c.d).concat([{d:c.d,src:'avlyst'}])); });
+  save(); render(); toast(calTxt(list),()=>calUndo(g));
+}
+function calUndo(g){
+  const W=wheelS(), out=(W.cal||[]).filter(c=>c.g===g).reverse(); if(!out.length) return;
+  W.cal=W.cal.filter(c=>c.g!==g); if(!W.cal.length) delete W.cal;
+  out.forEach(c=>{ if(c.k==='flytt') moveDay(c.to,c.d); if(c.k==='avlys') S.stats=(S.stats||[]).filter(x=>!(x.d===c.d&&x.src==='avlyst')); });
+  save(); render(); toast('Endringen er angret.');
+}
+function calTxt(list){
+  const off=list.filter(c=>c.k==='avlys').map(c=>c.d), out=[];
+  list.filter(c=>c.k==='flytt').forEach(c=>out.push(`${cap(dDay(c.d))} er flyttet til ${dLong(c.to)}${c.time?' '+kl(c.time):''}`));
+  if(off.length) out.push(`${cap(datesTxt(off))} er avlyst`);
+  list.filter(c=>c.k==='ekstra').forEach(c=>out.push(`Ekstra trening ${dLong(c.d)} ${kl(c.time)}`));
+  list.filter(c=>c.k==='tid').forEach(c=>out.push(`${cap(dDay(c.d))} starter ${kl(c.time)}`));
+  return out.join('. ')+'.';
+}
+/* Endringene som ikke er ferdige, med «Angre» */
+function calChanges(){
+  const cal=(S.wheel&&S.wheel.cal)||[], gs=[...new Set(cal.map(c=>c.g))], td=todayStr();
+  const rows=gs.map(g=>({g,l:cal.filter(c=>c.g===g)})).filter(x=>x.l.some(c=>(c.to||c.d)>=td||c.d>=td)&&!x.l.some(c=>calDone(c.to||c.d)&&(c.to||c.d)===td));
+  return rows.length?`<div class="calch">${rows.map(x=>`<div><span>${esc(calTxt(x.l))}</span><button type="button" class="linkbtn" data-undo="${esc(x.g)}">Angre</button></div>`).join('')}</div>`:'';
+}
+function calBind(now){
+  if($('whEdit')) $('whEdit').onclick=()=>calSheet(now.date,true);
+  document.querySelectorAll('#whNow [data-undo]').forEach(b=>b.onclick=()=>calUndo(b.dataset.undo));
+}
+/* Hva som skjer når treningen d får ny dato/tid. next: treningene imellom avlyses. */
+function calPlan(d,to,time,next){
+  calSync(); const t0=startTimeFor(d)||'', td=todayStr(), L=[];
+  if(!/^\d{4}-\d\d-\d\d$/.test(to||'')) return {err:'Velg en dato.'}; if(!/^\d\d:\d\d$/.test(time||'')) return {err:'Velg et klokkeslett.'};
+  if(to<td||(to===td&&calDone(td))) return {err:'Datoen er passert.'};
+  if(to===d) return time===t0?{same:true}:{list:[{k:'tid',d,time}],txt:`Treningen ${dLong(d)} starter ${kl(time)}.`};
+  const hit=trainRaw(to);
+  if(!next&&hit) return {err:`Det er allerede trening ${dLong(to)}.`};
+  if(to>d&&next){ for(let s=hit?d:addD(d,1);s<to;s=addD(s,1)) if(trainRaw(s)) L.push({k:'avlys',d:s}); }
+  if(!hit) L.unshift({k:'flytt',d,to,time:time===t0?t0:time});
+  else if(time!==(startTimeFor(to)||'')&&time!==t0) L.push({k:'tid',d:to,time});
+  const off=L.filter(c=>c.k==='avlys').map(c=>c.d);
+  return {list:L,txt:(off.length?`Ingen trening ${datesTxt(off)}. `:'')+(hit?`Neste trening blir ${dLong(to)}.`:`Treningen ${dDay(d)} flyttes til ${dLong(to)} ${kl(time)}. Øvelser og format følger med.`)};
+}
+function calSheet(d,next){
+  const t0=startTimeFor(d)||'';
+  const o=sheet('calSheet',`<h2>${esc(cap(dLong(d)))}${t0?' '+kl(t0):''}</h2>
+    <b>${next?'Neste trening blir':'Flytt treningen til'}</b>
+    <div class="fr"><label class="fld">Dato<input type="date" id="calD" value="${d}" min="${todayStr()}"></label><label class="fld">Klokkeslett<input type="time" id="calT" value="${t0}"></label></div>
+    <div class="say2" id="calSay" hidden></div>
+    <button type="button" class="btn primary" id="calOk" disabled>Lagre</button><hr>
+    <button type="button" class="btn danger" id="calOff">Avlys treningen ${esc(dDay(d))}</button>
+    <button type="button" class="btn" id="calX2">Legg til en ekstra trening</button>
+    <button type="button" class="linkbtn" data-x>Avbryt</button>`);
+  let R={same:true}; const up=()=>{ R=calPlan(d,$('calD').value,$('calT').value,next); const s=$('calSay'); s.hidden=!!R.same; s.className='say2'+(R.err?' bad':''); s.textContent=R.err||R.txt||''; $('calOk').disabled=!R.list; };
+  $('calD').oninput=$('calT').oninput=up;
+  $('calOk').onclick=()=>{ if(!R.list) return; o.remove(); calApply(R.list); };
+  $('calOff').onclick=()=>{ o.remove(); calApply([{k:'avlys',d}]); };
+  $('calX2').onclick=()=>{ o.remove(); extraSheet(d,t0); };
+}
+function extraSheet(near,t0){
+  calSync(); let s0=near&&near>=todayStr()?addD(near,1):todayStr(); while(trainRaw(s0)) s0=addD(s0,1);
+  const o=sheet('calSheet',`<h2>Ekstra trening</h2><div class="fr"><label class="fld">Dato<input type="date" id="calD" value="${s0}" min="${todayStr()}"></label><label class="fld">Klokkeslett<input type="time" id="calT" value="${t0||''}"></label></div>
+    <div class="say2" id="calSay"></div><button type="button" class="btn primary" id="calOk">Legg til</button><button type="button" class="linkbtn" data-x>Avbryt</button>`);
+  const up=()=>{ const d=$('calD').value, t=$('calT').value, bad=!d||!t?'Velg dato og klokkeslett.':d<todayStr()?'Datoen er passert.':trainRaw(d)?`Det er allerede trening ${dLong(d)}.`:'';
+    $('calSay').className='say2'+(bad?' bad':''); $('calSay').textContent=bad||`Ekstra trening ${dLong(d)} ${kl(t)}.`; $('calOk').disabled=!!bad; };
+  $('calD').oninput=$('calT').oninput=up; up();
+  $('calOk').onclick=()=>{ const d=$('calD').value, time=$('calT').value; o.remove(); calApply([{k:'ekstra',d,time}]); };
+}
+/* Beskjeden trenerne ser i Opprop og Dagens økt når noe er endret før neste trening (f122) */
+function calNoteHtml(shown){
+  calSync(); if(!shown) return ''; const td=todayStr(), off=Object.keys(CALM).filter(d=>CALM[d].off&&d>=td).sort(), m=CALM[shown]||{}, t=startTimeFor(shown), out=[];
+  const gone=off.filter(d=>d<shown&&!CALM[d].to), mv=m.from&&!calDoneMove(m.from,shown)?m.from:null;
+  if(mv) out.push(`<b>Treningen ${esc(dDay(mv))} er flyttet til ${esc(dLong(shown))}${t?' '+kl(t):''}.</b>`);
+  if(gone.length) out.push(`<b>Ingen trening ${esc(datesTxt(gone))}.</b>`+(mv?'':` Neste: ${esc(dLong(shown))}.`));
+  if(!mv&&m.extra) out.push(`<b>Ekstra trening ${esc(dLong(shown))}${t?' '+kl(t):''}.</b>`);
+  if(!mv&&!m.extra&&m.time) out.push(`<b>Treningen ${esc(dLong(shown))} starter ${kl(m.time)}.</b>`);
+  return out.length?`<div class="calnote">${out.join(' ')}</div>`:'';
+}
+const calDoneMove=(from,to)=>to<todayStr();
+function calNote(){ const el=$('calNote'); if(!el) return; let h=''; if(!DEMO){ const n=wheelNow(); h=calNoteHtml(n.kind==='before'?n.trainDate:n.date); } el.innerHTML=h; el.classList.toggle('hidden',!h); }
+
+/* ---- Periodene ---- */
+const perOpen=new Set();
+/* Øvelser i temaet appen kan velge automatisk (også de som deles mellom temaer, «also»), mot det som trengs: 5 per trening i uken (f114) */
+function perCheck(p){
+  const t=periodTheme(p); if(t===null||t===undefined) return null; const T=THEMES[t], start=id=>(WHEEL.find(x=>x.id===id)||WHEEL0.find(x=>x.id===id)||{start:''}).start;
+  const ok=e=>exThemes(e).includes(T)&&!e.noAuto&&!(e.from&&p.start<start(e.from))&&!(e.rest||[]).includes(p.id);
+  const have=ALLEX().filter(e=>e.unit!=='bane'&&e.id!=='w40-oppvarming'&&ok(e)).length, per=Math.max(1,...periodDates(p).map(tracksAt)), need=5*per;
+  return have<need?{have,need,per,T}:null;
+}
+function renderPeriods(cur){
+  const pb=$('whPeriods'); pb.innerHTML=''; const td=todayStr(), done=WHEEL.filter(p=>p.end<td), rest=WHEEL.filter(p=>p.end>=td);
+  const theme=p=>{ const t=periodTheme(p); return t===null?'Mye spill':THEMES[t]; }, col=p=>{ const t=periodTheme(p); return t===null?'var(--muted)':TCOL[t]; };
+  const line=p=>{ const ds=periodDates(p); return `${weeksTxt(p)} · ${ds.length?esc(dText(ds[0]))+(ds.length>1?' – '+esc(dText(ds[ds.length-1])):'')+' · ':''}${ds.length} ${ds.length===1?'trening':'treninger'}`; };
+  if(done.length){ const d=document.createElement('details'); d.className='whp'; d.innerHTML=`<summary class="sumrow"><span class="sum-t"><b>Ferdig: ${esc(done.length>2?done[0].name+' – '+done[done.length-1].name:listTxt(done.map(p=>p.name)))}</b><span>${done.length} ${done.length===1?'periode':'perioder'} · låst</span></span></summary>
+      <div class="wh-in">${done.map(p=>`<div class="sum-t"><b><span class="wh-sw" style="background:${col(p)}"></span>${esc(p.name)} · ${esc(theme(p))}</b><span>${line(p)}</span></div>`).join('')}</div>`; pb.appendChild(d); }
+  rest.forEach(p=>{
+    if(p.pauseBefore&&p.start>td){ const d=document.createElement('div'); d.className='wh-pause'; d.textContent=p.pauseBefore; pb.appendChild(d); }
+    const on=cur===p.id&&p.start<=td, ck=perCheck(p), t=periodTheme(p), d=document.createElement('details'); d.className='whp'+(on?' on':''); d.dataset.p=p.id; d.open=perOpen.has(p.id);
+    d.innerHTML=`<summary class="sumrow"><span class="wh-sw" style="background:${col(p)};margin:0"></span><span class="sum-t"><b>${esc(p.name)} · ${esc(theme(p))}</b><span>${line(p)}</span>${ck?`<span class="warnt">For få øvelser: ${ck.have} av ${ck.need}</span>`:''}</span></summary>`;
+    d.addEventListener('toggle',()=>{ if(d.open===perOpen.has(p.id)) return; if(d.open){ perOpen.add(p.id); fill(); } else perOpen.delete(p.id); });
+    const fill=()=>{ if(d.querySelector('.wh-in')) return; const box=document.createElement('div'); box.className='wh-in'; const nx=wheelNow().date, ds=periodDates(p);
+      const all=[...new Set(ds.concat(Object.keys(CALM).filter(x=>CALM[x].off&&x>=p.start&&x<=p.end)))].sort();
+      box.innerHTML=`${ck?`<div class="note"><b>Temaet har ${ck.have} øvelser, og perioden trenger ${ck.need}</b>${ck.per>1?` (5 per trening, ${ck.per} treninger i uken)`:''}. Appen fyller på med øvelser fra andre temaer.</div>`:''}
+        <label class="fld">Tema<select data-th aria-label="Tema for ${esc(p.name)}">${THEMES.map((n,i)=>`<option value="${i}"${t===i?' selected':''}>${esc(n)}</option>`).join('')}<option value="x"${t===null?' selected':''}>Mye spill (ingen tema)</option></select></label>
+        <div class="row">${ds.length?'<button type="button" class="btn" data-pl>Planlegg øvelsene</button>':''}<button type="button" class="btn" data-ed>Endre navn og dato</button></div>
+        <div class="wh-tr"><span class="label">Treningene</span>${all.map(x=>{ const m=CALM[x]||{}, lock=m.off||calDone(x);
+          return `<button type="button" class="lrow2${m.off?' offd':''}${x<td?' past':''}" data-d="${x}"${lock?' disabled':''}><span>${esc(cap(dText(x,{weekday:'short',day:'numeric',month:'long'})))}</span><span class="st">${m.off?(m.to?'flyttet til '+esc(dText(m.to)):'avlyst'):x<td?'ferdig':m.from?'flyttet':m.extra?'ekstra':m.time?kl(m.time):''}</span></button>`; }).join('')}</div>`;
+      d.appendChild(box);
+      box.querySelector('[data-th]').onchange=e=>{ const v=e.target.value, prev=wheelSnap(); if(v!=='x'&&t!==null&&p.t!==null){ if(Number(v)===p.t) delete wheelS().themes[p.id]; else wheelS().themes[p.id]=Number(v); }
+        else { const L=perList(); L.find(x=>x.id===p.id).t=v==='x'?null:Number(v); delete wheelS().themes[p.id]; S.wheel.periods=L; } save(); render(); toast(`«${p.name}» har nytt tema.`,()=>wheelBack(prev)); };
+      if(box.querySelector('[data-pl]')) box.querySelector('[data-pl]').onclick=()=>{ NX.preview(ds.find(x=>x>=nextWed())||ds[0]); tab='ovelser'; render(); window.scrollTo(0,0); };
+      box.querySelector('[data-ed]').onclick=()=>perSheet(p.id);
+      box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>calSheet(b.dataset.d,b.dataset.d===nx)); };
+    if(d.open) fill(); pb.appendChild(d); });
+  $('whAddPer').onclick=()=>perSheet(null);
+}
+/* Periodelista slik den lagres. Første gang noe endres, kopieres planen fra koden. */
+const perList=()=>WHEEL.map(p=>({id:p.id,name:p.name,start:p.start,end:p.end,t:p.t,pauseBefore:p.pauseBefore||null}));
+const wheelSnap=()=>JSON.stringify({periods:(S.wheel||{}).periods||null,themes:(S.wheel||{}).themes||{},fixed:(S.wheel||{}).fixed||null});
+function wheelBack(x){ const o=JSON.parse(x), W=wheelS(); ['periods','fixed'].forEach(k=>{ if(o[k]) W[k]=o[k]; else delete W[k]; }); W.themes=o.themes; save(); render(); toast('Endringen er angret.'); }
+/* Ny start/slutt for periode i. Naboene tilpasser seg: ingen overlapp, og ingen hull der periodene lå inntil hverandre. */
+function perFit(L0,i,start,end){
+  const L=L0.map(p=>Object.assign({},p)), td=todayStr(), c=L[i], o=L0[i], a=L[i-1], b=L[i+1];
+  if(!start||!end) return {err:'Velg start og slutt.'}; if(end<start) return {err:'Slutten må være etter starten.'}; if(end<td) return {err:'Slutten er passert.'};
+  if(o.start<=td&&start!==o.start&&!o.fresh) return {err:'Perioden har startet, så startdatoen er låst.'};
+  if(a){ const joined=addD(a.end,1)===o.start;
+    if(start<=a.end||(joined&&start!==o.start)){ if(a.end<td) { if(start<=a.end) return {err:`«${a.name}» er ferdig og kan ikke endres.`}; } else a.end=addD(start,-1); }
+    if(a.end<a.start) return {err:`Da blir det ingen dager igjen av «${a.name}». Slett den først.`};
+    if(addD(a.end,1)===start) c.pauseBefore=null; }
+  if(b){ const joined=addD(o.end,1)===b.start;
+    if(end>=b.start||(joined&&end!==o.end)) b.start=addD(end,1);
+    if(b.end<b.start) return {err:`Da blir det ingen dager igjen av «${b.name}». Slett den først.`};
+    if(addD(end,1)===b.start) b.pauseBefore=null; }
+  c.start=start; c.end=end; delete c.fresh; return {L,near:[a&&(a.end!==L0[i-1].end)?`«${a.name}» slutter ${dDay(a.end)}.`:'',b&&(b.start!==L0[i+1].start)?`«${b.name}» starter ${dDay(b.start)}.`:''].filter(Boolean)};
+}
+function perSheet(id){
+  calSync(); const L0=perList(); let i=L0.findIndex(p=>p.id===id); const isNew=i<0;
+  if(isNew){ const last=L0[L0.length-1], s=last?addD(last.end,1):todayStr(), st=s<todayStr()?todayStr():s; L0.push({id:'p'+uid(),name:'Ny periode',start:st,end:addD(st,34),t:0,pauseBefore:null,fresh:1}); i=L0.length-1; }
+  const p=L0[i], begun=!isNew&&p.start<=todayStr();
+  const o=sheet('perSheet',`<h2>${isNew?'Ny periode':esc(p.name)}</h2>
+    <label class="fld">Navn<input type="text" id="peN" value="${esc(p.name)}" maxlength="40"></label>
+    ${isNew?`<label class="fld">Tema<select id="peT">${THEMES.map((n,k)=>`<option value="${k}">${esc(n)}</option>`).join('')}<option value="x">Mye spill (ingen tema)</option></select></label>`:''}
+    <div class="fr"><label class="fld">Start<input type="date" id="peA" value="${p.start}"${begun?' disabled':` min="${todayStr()}"`}></label><label class="fld">Slutt<input type="date" id="peB" value="${p.end}" min="${todayStr()}"></label></div>
+    ${begun?'<div class="hint">Perioden har startet, så startdatoen er låst.</div>':''}
+    <div class="say2" id="peSay" hidden></div>
+    <button type="button" class="btn primary" id="peOk">${isNew?'Legg til':'Lagre'}</button>
+    ${isNew||begun?'':'<button type="button" class="btn danger" id="peDel">Slett perioden</button>'}<button type="button" class="linkbtn" data-x>Avbryt</button>`);
+  let R=null; const up=()=>{ const s=$('peA').value, e=$('peB').value;
+    /* En ny periode kan legges midt i planen: den settes inn der den starter. */
+    let B=L0, k=i; if(isNew&&s){ const n=Object.assign({},p,{start:s,end:e}), rest=L0.filter(x=>x!==p); k=rest.filter(x=>x.start<s).length; B=rest.slice(); const a=B[k-1], b=B[k];
+      if(a&&a.end>=s&&a.end>e&&e){ const tail=Object.assign({},a,{id:'p'+uid(),name:a.name+' (del 2)',start:addD(e,1),t:periodTheme(a)}); B[k-1]=Object.assign({},a,{end:addD(s,-1)}); B.splice(k,0,n,tail); } else B.splice(k,0,n); }
+    R=perFit(B,k,s,e); if(!R.err&&!$('peN').value.trim()) R={err:'Skriv et navn.'};
+    if(!R.err){ const q=R.L[k]; q.name=$('peN').value.trim(); if(isNew) q.t=$('peT').value==='x'?null:Number($('peT').value); }
+    const n=R.err?0:(()=>{ let c=0; for(let d=s;d<=e;d=addD(d,1)) if(trainRaw(d)) c++; return c; })();
+    $('peSay').hidden=false; $('peSay').className='say2'+(R.err?' bad':''); $('peSay').textContent=R.err||[`${n} ${n===1?'trening':'treninger'}.`].concat(R.near).join(' '); $('peOk').disabled=!!R.err; };
+  ['peN','peA','peB','peT'].forEach(k=>{ if($(k)) $(k).oninput=up; }); up();
+  const put=(L,txt)=>{ const prev=wheelSnap(); o.remove(); wheelS().periods=L.map(x=>{ const y=Object.assign({},x); delete y.fresh; return y; }); save(); render(); toast(txt,()=>wheelBack(prev)); };
+  $('peOk').onclick=()=>{ up(); if(R.err) return; put(R.L,isNew?'Perioden er lagt til.':'Perioden er endret.'); };
+  if($('peDel')) $('peDel').onclick=()=>{ if($('peDel').dataset.c!=='1'){ $('peDel').dataset.c='1'; $('peDel').textContent='Bekreft: slett perioden'; return; }
+    const L=L0.map(x=>Object.assign({},x)), a=L[i-1], b=L[i+1];
+    if(a&&addD(a.end,1)===p.start&&a.end>=todayStr()) a.end=p.end; else if(b&&addD(p.end,1)===b.start){ b.start=p.start; b.pauseBefore=p.pauseBefore; }
+    L.splice(i,1); put(L,`«${p.name}» er slettet.`); };
+}
+
+/* ---- Faste treninger (Innstillinger, f121) ---- */
+function renderFixed(){
+  const box=$('fixList'); if(!box||tab!=='oppsett') return; const td=todayStr(); box.innerHTML='';
+  const L=slots().filter(f=>!f.to||f.to>=td);
+  L.forEach(f=>{ const b=document.createElement('button'); b.type='button'; b.className='lrow2'; const fut=f.from&&f.from>td;
+    b.innerHTML=`<span class="sum-t"><b>${esc(cap(DOWN[f.dow]))} ${kl(f.time)}</b><span>${[(f.min||(Number(S.settings.minutes)===75?75:60))+' min',f.place&&VENUES[f.place]?VENUES[f.place]:VENUES[(S.settings.venueDefault||{st:{place:'hall'}}).st.place],fut?'fra '+dText(f.from,{day:'numeric',month:'long',year:'numeric'}):'',f.to?'til '+dText(f.to,{day:'numeric',month:'long',year:'numeric'}):''].filter(Boolean).map(esc).join(' · ')}</span></span>`;
+    b.onclick=()=>fixSheet(f); box.appendChild(b); });
+  if(!L.length) box.innerHTML='<div class="hint">Ingen faste treninger.</div>';
+  $('fixAdd').onclick=()=>fixSheet(null);
+}
+function fixSheet(f){
+  const isNew=!f, td=todayStr(), begun=!isNew&&(!f.from||f.from<td), cur=slots().find(x=>slotLive(x,td))||{};
+  const v=f||{dow:cur.dow===2?4:2,time:cur.time||'17:00',from:'',to:''}, min=v.min||(Number(S.settings.minutes)===75?75:60), from0=isNew||begun?td:f.from;
+  const o=sheet('fixSheet',`<h2>${isNew?'Ny fast trening':`${esc(cap(DOWN[f.dow]))} ${kl(f.time)}`}</h2>
+    <div class="fr"><label class="fld">Dag<select id="fxD">${[1,2,3,4,5,6,7].map(k=>`<option value="${k}"${k===v.dow?' selected':''}>${cap(DOWN[k])}</option>`).join('')}</select></label><label class="fld">Klokkeslett<input type="time" id="fxT" value="${v.time||''}"></label></div>
+    <div class="fr"><label class="fld">Lengde<select id="fxM"><option value="60"${min===60?' selected':''}>60 min</option><option value="75"${min===75?' selected':''}>75 min</option></select></label><label class="fld">Bane<select id="fxP"><option value="">Som i «Baner»</option>${Object.entries(VENUES).map(([k,t])=>`<option value="${k}"${v.place===k?' selected':''}>${esc(t)}</option>`).join('')}</select></label></div>
+    <div class="fr"><label class="fld">${begun?'Endringen gjelder fra':'Gjelder fra'}<input type="date" id="fxA" value="${from0}" min="${td}"></label><label class="fld">Til (valgfritt)<input type="date" id="fxB" value="${v.to||''}" min="${td}"></label></div>
+    <div class="say2" id="fxSay"></div><button type="button" class="btn primary" id="fxOk">${isNew?'Legg til':'Lagre'}</button>
+    ${isNew||slots().filter(x=>!x.to||x.to>=td).length<2?'':'<button type="button" class="btn danger" id="fxDel">Avslutt denne treningen</button>'}<button type="button" class="linkbtn" data-x>Avbryt</button>`);
+  const read=()=>({dow:Number($('fxD').value),time:$('fxT').value,min:Number($('fxM').value),place:$('fxP').value||null,from:$('fxA').value,to:$('fxB').value||''});
+  const build=()=>{ const x=read(); let L=slots().map(y=>Object.assign({},y));
+    const first=x.from<td?td:x.from; if(!x.time) return {err:'Velg et klokkeslett.'}; if(!x.from) return {err:'Velg når det gjelder fra.'}; if(x.from<td) return {err:'Datoen er passert.'}; if(x.to&&x.to<x.from) return {err:'Slutten må være etter starten.'};
+    const e=Object.assign({},f||{},x,{id:isNew||begun?'f'+uid():f.id}); if(x.min===(Number(S.settings.minutes)===75?75:60)&&!(f&&f.min)) delete e.min; if(!e.place) delete e.place;
+    if(isNew){ e.k=Math.max(...L.map(y=>y.k||0))+1; const act=L.filter(y=>slotLive(y,x.from)); if(!act.length) e.k=0; L.push(e); }
+    else if(begun){ const old=L.find(y=>y.id===f.id);
+      if(x.dow===old.dow&&x.time===(old.time||'')&&x.min===min&&(x.place||'')===(old.place||'')){ old.to=x.to; } /* bare slutten er endret */
+      else { old.to=addD(first,-1); L.push(e); } }
+    else L=L.map(y=>y.id===f.id?e:y);
+    const clash=L.find((a,i)=>L.some((b,j)=>j>i&&a.dow===b.dow&&(!a.to||!b.from||a.to>=b.from)&&(!b.to||!a.from||b.to>=a.from))); if(clash) return {err:`Det er allerede en fast trening på ${DOWN[clash.dow]}er.`};
+    let d1=first; while(dowOf(d1)!==x.dow) d1=addD(d1,1);
+    return {L,txt:`Første trening ${isNew?'':'med endringen '}${dLong(d1)} ${kl(x.time)}.`+(isNew?' Temaet er det samme begge dager, med ulike øvelser så langt det finnes nok.':'')}; };
+  let R=null; const up=()=>{ R=build(); $('fxSay').className='say2'+(R.err?' bad':''); $('fxSay').textContent=R.err||R.txt; $('fxOk').disabled=!!R.err; };
+  o.querySelectorAll('input,select').forEach(i=>i.oninput=up); up();
+  const put=(L,txt)=>{ const prev=wheelSnap(); o.remove(); wheelS().fixed=L; save(); render(); toast(txt,()=>wheelBack(prev)); };
+  $('fxOk').onclick=()=>{ up(); if(!R.err) put(R.L,isNew?'Treningen er lagt til.':'Treningen er endret.'); };
+  if($('fxDel')) $('fxDel').onclick=()=>{ if($('fxDel').dataset.c!=='1'){ $('fxDel').dataset.c='1'; $('fxDel').textContent='Bekreft: ingen flere treninger på '+DOWN[f.dow]+'er'; return; }
+    put(begun?slots().map(y=>y.id===f.id?Object.assign({},y,{to:td}):Object.assign({},y)):slots().filter(y=>y.id!==f.id),'Treningen er avsluttet.'); };
 }
 /* Baller: perioden dere er i beholder det gamle antallet (S.settings.fix[periode]); det nye gjelder fra neste periode. */
 const ballsNow=()=>Number.isInteger(S.settings.balls)?S.settings.balls:NX.DEF_BALLS;
@@ -2504,7 +2743,6 @@ function fixHint(){
 $('whBalls').onchange=()=>setBalls($('whBalls').value===''?'':Number($('whBalls').value));
 $('whBallsMinus').onclick=()=>setBalls((Number.isInteger(S.settings.balls)?S.settings.balls:NX.DEF_BALLS)-1);
 $('whBallsPlus').onclick=()=>setBalls((Number.isInteger(S.settings.balls)?S.settings.balls:NX.DEF_BALLS)+1);
-$('whReset').onclick=()=>{ if(S.wheel) S.wheel.themes={}; save(); render(); };
 
 /* ---------- NESTE ØKT: stasjoner som roterer + spill, med baneoversikt (kvart 11er-bane, 52,5 × 34 m) ----------
    Forventer på siden: EXERCISES, NEW_EX, WHEEL, THEMES, TFULL, TFOCUS, TCOL, isoWed, nextWed, periodDates,
@@ -2873,7 +3111,7 @@ function renderCoaches(){
   const box=$('coachAtt'); if(!box) return;
   const all=NX_ENV.coachList(), here=NX_ENV.coachPresent();
   box.style.display='';
-  if(!all.length){ box.innerHTML=NX_ENV.canEdit?'<div class="hint">Legg inn trenerne under «Lag» → «Trenere og barn», så kan du huke av hvem som kommer.</div>':''; if(!box.innerHTML) box.style.display='none'; return; }
+  if(!all.length){ box.innerHTML=NX_ENV.canEdit?'<div class="hint">Legg inn trenerne under «Spillere» → «Trenere og barn», så kan du huke av hvem som kommer.</div>':''; if(!box.innerHTML) box.style.display='none'; return; }
   const n=all.filter(c=>here[c]).length;
   box.innerHTML=`<div class="row spread"><div class="label">Trenere på trening</div><span class="hint">${n} av ${all.length}</span></div>
     <div class="chips">${all.map((c,i)=>`<button type="button" class="chip" data-c="${i}" aria-pressed="${!!here[c]}">${esc(c)}</button>`).join('')}</div>
@@ -3520,7 +3758,7 @@ function render(){
   const fSt=P.fieldSt, fSp=P.fieldSp, fshort=f=>esc(fieldLabel(f).replace(/\s*\([^)]*\)\s*$/,''));
   const fld=P.mode==='stspill'||!fSp||(fSp.place===fSt.place&&fSp.part===fSt.part)?fshort(fSt)
     :fSp.place===fSt.place?fshort(fSt)+', '+esc(String((NX_ENV.PARTS||{})[fSp.part]||'').toLowerCase())+' til spill':fshort(fSt)+' · spill: '+fshort(fSp);
-  const head=pv+`<div class="nx-hd"><div class="label">${w.preview?`Trening ${w.i+1} av ${w.n} i perioden`:w.date===todayStr()?'Dagens økt':'Neste trening'}</div>
+  const head=pv+(w.preview?'':NX_ENV.calNote(w.date))+`<div class="nx-hd"><div class="label">${w.preview?`Trening ${w.i+1} av ${w.n} i perioden`:w.date===todayStr()?'Dagens økt':'Neste trening'}</div>
     <h2 class="nx-date">${esc(dTxt(w.date,{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()))}</h2>
     <div class="nx-sum"><span>${P.total} min · ${fld}</span><button type="button" class="linkbtn noprint" id="nxEdit" aria-expanded="${NXEDIT}">${NXEDIT?'Lukk':'Endre'}</button></div>
     <div class="hint">${[P.mode==='variasjon'?'Variasjonstrening':P.T?esc(P.T):'Mye spill',w.p&&P.mode!=='variasjon'?esc(w.p.name)+(w.n?` · trening ${w.i+1} av ${w.n}`:''):''].filter(Boolean).join(' · ')}</div>
@@ -4351,7 +4589,7 @@ function venueFor(date){
   return {st:mk('st'),sp:mk('sp')};
 }
 const NX_ENV={
-  calSync:()=>calSync(), trackOf:d=>trackOf(d), minFor:d=>stMin(d),
+  calNote:d=>calNoteHtml(d), startTime:d=>startTimeFor(d), calSync:()=>calSync(), trackOf:d=>trackOf(d), minFor:d=>stMin(d),
   VENUES,PARTS,venue:venueFor,mfmt,
   setVenue:(k,v,date)=>{ if(!CANS) return; if(!S.venue||S.venue.day!==date) S.venue={day:date}; S.venue[k]=v; save(); render(); },
   openCall:k=>openCall(0,k),
@@ -4457,14 +4695,6 @@ $('pasteApply').onclick=()=>{
 $('tAllBtn').onclick=()=>{S.players.forEach(p=>S.teams.present[p.id]=true);save();render();};
 $('tNoneBtn').onclick=()=>{S.teams.present={};cleanTeams();save();render();};
 $('tFromTraining').onclick=()=>{S.teams.present=Object.assign({},S.present);cleanTeams();save();render();};
-$('tPasteToggle').onclick=()=>{$('tPastePanel').classList.toggle('hidden');};
-$('tPasteApply').onclick=()=>{
-  const {lines,found,miss}=matchNames($('tPasteBox').value);
-  if(!lines.length){$('tPasteResult').innerHTML='<div class="note">Lim inn minst ett navn først.</div>';return;}
-  S.teams.present={}; found.forEach(id=>S.teams.present[id]=true); cleanTeams(); save(); render();
-  $('tPastePanel').classList.remove('hidden');
-  pasteReport($('tPasteResult'),found,miss,'tilgjengelige');
-};
 /* Engangs-import av et tidligere lagoppsett. Lagnavn på egen linje (inneholder en lagfarge, eller slutter med «:»),
    spillerne under. Tom linje skiller også lag. */
 function parseTeamImport(text){
@@ -4491,15 +4721,30 @@ $('impApply').onclick=()=>{
   $('impResult').innerHTML=`<div class="${miss.length?'note':'ok'}">Importerte ${teams.length} lag: ${teams.map(t=>esc(t.name)+' ('+t.ids.length+')').join(', ')}.${miss.length?` <b>Fant ikke:</b> ${miss.map(esc).join(', ')}. Sjekk stavemåten, slett oppsettet og importer på nytt.`:''}</div>`;
   $('impText').value='';
 };
-let labelTimer=null;
-$('tLabel').addEventListener('input',()=>{if(!CAN)return;S.teams.label=$('tLabel').value;clearTimeout(labelTimer);labelTimer=setTimeout(save,500);});
-function teamsReady(){
-  if(!teamPresent().length){flash('Ingen er markert som tilgjengelige ennå.','note');return false;}
-  if(!S.teams.names.some(n=>S.teams.active[n])){flash('Velg minst ett lag som skal være med.','note');return false;}
-  return true;
+/* v108 (f118): «Lag nye lag» i tre steg. Ingenting endres før siste steg, så de ferdige lagene er trygge om du avbryter. */
+function teamWizard(){
+  if(!CAN) return; const T=S.teams, W={step:1,label:'',present:Object.assign({},T.present),active:Object.assign({},T.active),paste:false,msg:''};
+  S.players.forEach(p=>{ if(!T.current&&W.present[p.id]===undefined) W.present[p.id]=true; });
+  const o=sheet('twSheet',''), box=o.querySelector('.sheet-box'), cnt=()=>S.players.filter(p=>W.present[p.id]).length;
+  const draw=()=>{
+    const hd=`<div class="row spread"><span class="label">Steg ${W.step} av 3</span><button type="button" class="linkbtn" data-x>Avbryt</button></div>`, nav=(t,dis)=>`<div class="fr tw-nav">${W.step>1?'<button type="button" class="btn" id="twB">Tilbake</button>':''}<button type="button" class="btn primary" id="twN"${dis?' disabled':''}>${t}</button></div>`;
+    if(W.step===1){ box.innerHTML=hd+`<h2>Hva gjelder det?</h2><label class="fld">Navn på lagoppsettet<input type="text" id="twL" value="${esc(W.label)}" placeholder="Seriekamp, cup eller dato"></label>`+nav('Neste'); $('twL').oninput=()=>W.label=$('twL').value; $('twL').onkeydown=e=>{ if(e.key==='Enter') $('twN').click(); }; }
+    else if(W.step===2){ box.innerHTML=hd+`<h2>Hvem kan spille? <span id="twC" style="color:var(--muted)"></span></h2><div class="row"><button type="button" class="btn small" data-s="alle">Alle</button><button type="button" class="btn small" data-s="ingen">Ingen</button><button type="button" class="btn small" data-s="tr">Samme som trening</button><button type="button" class="btn small" data-s="lim">Lim inn fra Spond</button></div>
+        ${W.paste?'<label class="fld">Navnene til de som har svart ja, ett per linje<textarea id="twP"></textarea></label><button type="button" class="btn" id="twPok">Marker disse</button>':''}${W.msg}<div id="twA"></div>`+nav('Neste',!cnt());
+      const up=()=>{ $('twC').textContent=`${cnt()} av ${S.players.length}`; $('twN').disabled=!cnt(); }, list=()=>{ renderAvail($('twA'),W.present,()=>{ list(); up(); },true,true); }; list(); up();
+      box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ const k=b.dataset.s; W.msg=''; if(k==='lim'){ W.paste=!W.paste; draw(); return; } W.present={}; if(k!=='ingen') S.players.forEach(p=>{ if(k==='alle'||S.present[p.id]) W.present[p.id]=true; }); draw(); });
+      if($('twPok')) $('twPok').onclick=()=>{ const {lines,found,miss}=matchNames($('twP').value); if(!lines.length) return; W.present={}; found.forEach(id=>W.present[id]=true); W.paste=false; const d=document.createElement('div'); pasteReport(d,found,miss,'tilgjengelige'); W.msg=d.innerHTML; draw(); }; }
+    else { const act=T.names.filter(n=>W.active[n]), n=cnt(), G=Math.min(act.length,n), lo=G?Math.floor(n/G):0, hi=G?Math.ceil(n/G):0;
+      box.innerHTML=hd+`<h2>Hvilke lag skal med?</h2><div class="chips tw-t">${T.names.map((nm,k)=>`<button type="button" class="chip" data-t="${k}" aria-pressed="${!!W.active[nm]}"><span class="dot" style="background:${teamBib(nm).c};box-shadow:0 0 0 1px var(--line)"></span>${esc(nm.split(/\s+/).pop())}</button>`).join('')}</div>
+        <div class="say2${G?'':' bad'}">${G?`${n} spillere på ${G} lag: ${lo===hi?lo:lo+'–'+hi} på hvert. Lagene blir omtrent like sterke.`:'Velg minst ett lag.'}</div>`+nav('Lag lagene',!G);
+      box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ const nm=T.names[b.dataset.t]; W.active[nm]=!W.active[nm]; draw(); }); }
+    if($('twB')) $('twB').onclick=()=>{ W.step--; draw(); };
+    $('twN').onclick=()=>{ if(W.step<3){ W.step++; box.scrollTop=0; draw(); return; }
+      T.present=W.present; T.active=W.active; T.label=W.label.trim(); T.currentId=null; sel=null; makeTeams(false); newEntry(); o.remove(); save(); render(); flash('Lagene er laget og lagret.'); window.scrollTo(0,0); };
+  };
+  draw();
 }
-$('tGenBtn').onclick=()=>{ if(!teamsReady())return; sel=null;makeTeams(false);newEntry();save();flash(`Lagret som «${esc(entryLabel(S.teams.history[S.teams.history.length-1]))}» under «Lagrede lagoppsett».`);render(); };
-$('tRegenBtn').onclick=()=>{ if(!teamsReady())return; sel=null;makeTeams(true);if(!S.teams.currentId)newEntry();else{const e=S.teams.history.find(x=>x.id===S.teams.currentId);if(e){e.label=S.teams.label||'';e.date=new Date().toISOString();}}save();flash('');render(); };
+$('tNewBtn').onclick=teamWizard;
 function teamText(){
   const T=S.teams; const d=new Date().toLocaleDateString('nb-NO',{weekday:'long',day:'numeric',month:'numeric'});
   let t=`${T.label||'Lagoppsett'} (${d})\n`;
