@@ -2253,7 +2253,8 @@ const legOf=(e,k)=>(e.cat==='Spill'&&GAME_LEG[k])||LEG[k];
            cyc:{n: spillere, dt: ms mellom hver start, path:[[ms,x,y]], ball:[[ms,modus]]}}
    path = én spillers hele runde (n·dt ms). Alle går samme runde, forskjøvet dt. Banen glattes (Hermite på tid), så farten er jevn og svingene myke.
    Ballens modus: 'f' = foran i løpsretningen, [dx,dy] = fast ved siden av, {at:[x,y]} = ligger der (skudd/mål). Overganger glir.
-   Nettleseren gjør bevegelsen selv (Web Animations med ferdige punkter), så den går jevnt også på trege telefoner, og går i løkke uten hopp. */
+   Alle punktene er regnet ut på forhånd. Én felles klokke (m2Tick) flytter spillere og baller i samme bilde, i piksler.
+   IKKE én nettleseranimasjon per spiller og ball: på iPhone kom de i utakt, og ballen slang frem og tilbake (rettet 29. des 2026). */
 const M2R=11.5, M2B=5, M2STEP=60;
 function m2Path(P,T){
   /* tangent i hvert punkt (syklisk); står spilleren stille på en side av punktet, er farten 0 der */
@@ -2300,18 +2301,25 @@ function m2Print(e){
   for(let k=0;k<c.n;k++){ const i=at(M.still+k*c.dt); if(M.stillN&&k>=M.stillN) break; const p=K.pl[i],b=K.ball[i]; s+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${M2R}" fill="#2F6FD0" stroke="#1b1f1a"/><circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${M2B}" fill="#fff" stroke="#1b1f1a" stroke-width="1.5"/>`; }
   return s+(M.marks||[]).map(m=>m2Mark(m[0],m[1],m[2],1)).join('')+'</svg>';
 }
-const M2RUN=new WeakMap(), M2T0=performance.now(), M2PAUSE=new Set(), M2CALM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
+const M2RUN=new Map(), M2PAUSE=new Set(), M2CLK=new Map(), M2CALM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
+let M2RAF=0;
+/* Klokka per øvelse, så kortet og «Vis stort» står på samme sted. {off: start, at: stoppet på} */
+function m2Time(id,now){ let c=M2CLK.get(id); if(!c){ c={off:now,at:null}; M2CLK.set(id,c); }
+  if(M2PAUSE.has(id)){ if(c.at===null) c.at=now-c.off; return c.at; } if(c.at!==null){ c.off=now-c.at; c.at=null; } return now-c.off; }
 function m2Start(st){
-  if(M2RUN.has(st)) return; const e=exAny(st.dataset.m2); if(!e||!e.mo) return; const [W,H]=e.mo.vb, c=e.mo.cyc, K=m2Track(e), L=[];
-  /* flyttet i prosent av egen størrelse, så det stemmer i alle bredder (også «Vis stort») */
-  const go=(el,src,r)=>{ const k=Number(el.dataset.k), off=Math.round(k*c.dt/K.T*K.N), f=[]; for(let i=0;i<=K.N;i++){ const p=src[((i-off)%K.N+K.N)%K.N]; f.push({transform:`translate3d(${((p[0]-r)/(2*r)*100).toFixed(2)}%,${((p[1]-r)/(2*r)*100).toFixed(2)}%,0)`}); }
-    if(!el.animate){ el.style.transform=f[0].transform; return; } const a=el.animate(f,{duration:K.T,iterations:Infinity,easing:'linear'}); L.push(a); };
+  if(M2RUN.has(st)) return; const e=exAny(st.dataset.m2); if(!e||!e.mo) return; const c=e.mo.cyc, K=m2Track(e), L=[];
+  const go=(el,src,r)=>L.push({el,src,r,off:Number(el.dataset.k)*c.dt/K.T*K.N});
   st.querySelectorAll('.m2-p').forEach(el=>go(el,K.pl,M2R)); st.querySelectorAll('.m2-b').forEach(el=>go(el,K.ball,M2B));
-  const now=(performance.now()-M2T0)%K.T; L.forEach(a=>{ a.currentTime=now; }); M2RUN.set(st,L);
+  M2RUN.set(st,{id:e.id,K,L,W:e.mo.vb[0]});
   if(M2CALM&&!M2PAUSE.has('sett')) { M2PAUSE.add('sett'); M2PAUSE.add(e.id); }
   m2Paint(st);
 }
-function m2Paint(st){ const L=M2RUN.get(st)||[], off=M2PAUSE.has(st.dataset.m2), hid=st.dataset.vis==='0'; st.classList.toggle('paused',off); L.forEach(a=>off||hid?a.pause():a.play()); const b=st.querySelector('.m2-tap'); if(b) b.setAttribute('aria-label',off?'Spill av':'Pause'); }
+function m2Draw(st,now){ const R=M2RUN.get(st); if(!R) return; const N=R.K.N, z=st.clientWidth/R.W, f=(m2Time(R.id,now)%R.K.T)/R.K.T*N; if(!z) return;
+  R.L.forEach(o=>{ const g=((f-o.off)%N+N)%N, i=Math.floor(g)%N, u=g-Math.floor(g), a=o.src[i], b=o.src[(i+1)%N]; o.el.style.transform=`translate3d(${((a[0]+(b[0]-a[0])*u-o.r)*z).toFixed(2)}px,${((a[1]+(b[1]-a[1])*u-o.r)*z).toFixed(2)}px,0)`; }); }
+function m2Tick(now){ M2RAF=0; let go=false; M2RUN.forEach((R,st)=>{ if(!st.isConnected){ M2RUN.delete(st); return; } if(st.dataset.vis==='0') return; m2Draw(st,now); if(!M2PAUSE.has(R.id)) go=true; }); if(go) M2RAF=requestAnimationFrame(m2Tick); }
+const m2Go=()=>{ if(!M2RAF) M2RAF=requestAnimationFrame(m2Tick); };
+function m2Paint(st){ const off=M2PAUSE.has(st.dataset.m2); st.classList.toggle('paused',off); const b=st.querySelector('.m2-tap'); if(b) b.setAttribute('aria-label',off?'Spill av':'Pause'); m2Go(); }
+window.addEventListener('resize',m2Go);
 /* Går bare når tegningen er synlig (sparer batteri) */
 const M2IO=window.IntersectionObserver?new IntersectionObserver(es=>es.forEach(x=>{ x.target.dataset.vis=x.isIntersecting?'1':'0'; if(x.isIntersecting) m2Start(x.target); m2Paint(x.target); }),{threshold:0.15}):null;
 function m2Scan(root){ (root||document).querySelectorAll('.m2-stage:not([data-on])').forEach(s=>{ s.dataset.on='1'; if(M2IO) M2IO.observe(s); else m2Start(s); }); }
