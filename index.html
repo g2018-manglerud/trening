@@ -714,6 +714,25 @@ details[open]>.sumrow::after{transform:rotate(45deg)}
 @media print{.exrow .scard.s2 .hd{display:flex!important}.scard.s2{background:#fff!important;color:#1b1f1a!important}.scard.s2 .kit,.s2-row{display:none!important}.scard.s2 .steps b{background:#17211B;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.scard.s2 .say{border:2px solid #1b1f1a;background:#fff}.s2-more .sumrow{display:none}.scard.s2 .meta,.scard.s2 .kick span+span,.scard.s2 .kick>span:not(.stn),.scard.s2 .say .lbl{color:#4a5148!important}}
 .toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:64;max-width:520px;margin:0 auto;background:var(--pick);color:var(--pick-ink);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .toast button{background:none;border:0;color:inherit;font:700 16px var(--body);text-decoration:underline;min-height:44px;padding:0 6px;cursor:pointer}
+/* Valg uten nedtrekkslister (f130) */
+select.pk-src{display:none!important}
+#ikSrc{display:grid;grid-template-columns:repeat(3,1fr);width:100%}#ikSrc button{min-height:44px;padding:8px 6px}#ikSrc button:nth-child(3n+1){border-left:0}#ikSrc button:nth-child(n+4){border-top:1px solid var(--line)}
+.pk{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.pk .chip{min-height:44px;font:600 15px var(--body);padding:8px 14px;border:1px solid var(--btn-line);background:var(--surface);color:var(--ink)}
+.pk .chip[aria-pressed="true"]{background:var(--pick);border-color:var(--pick);color:var(--pick-ink)}
+.pk.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.pk.days .chip{padding:8px 0;text-align:center;border-radius:10px}
+.pkbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--btn-line);border-radius:10px;background:var(--surface);color:var(--ink);font:600 15px var(--body);text-align:left;cursor:pointer}
+.pkbtn>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkbtn::after{content:"";width:8px;height:8px;flex:none;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg)}
+.pkbtn:disabled{cursor:default;opacity:.7}.pkbtn:disabled::after{visibility:hidden}
+.fld .pkbtn{min-height:48px;font-size:16px}
+.exctl .pkbtn{flex:1 1 200px;width:auto}
+#coachList .pkbtn{flex:1;width:auto}
+.pklist{display:flex;flex-direction:column}
+.pklist .label{margin:12px 0 2px}.pklist .label:first-child{margin-top:0}
+.pklist .lrow2::after{visibility:hidden}
+.pklist .lrow2[aria-checked="true"]{font-weight:700}.pklist .lrow2[aria-checked="true"]::after{visibility:visible;border-color:var(--link);width:7px;height:13px;transform:rotate(45deg);margin:0 8px 4px auto}
+@media print{.pk,.pkbtn{display:none!important}}
 </style>
 
 <div class="wrap">
@@ -871,6 +890,8 @@ details[open]>.sumrow::after{transform:rotate(45deg)}
         <div class="seg" id="newLevel"></div>
         <button class="btn" id="addBtn">Legg til</button>
       </div>
+      <div class="hint">Etternavnet forkortes: «Ola Nordmann» blir «Ola N.».</div>
+      <div id="newMsg" role="status"></div>
     </div>
     <div class="panel">
       <div class="row spread"><h2 id="rosterTitle">Spillere</h2><div class="seg" id="rosterSort" role="group" aria-label="Sorter"></div></div>
@@ -928,7 +949,7 @@ details[open]>.sumrow::after{transform:rotate(45deg)}
     </div>
     <div class="panel edit-only" id="impPanel">
       <h2>Importer eller kopier liste</h2>
-      <label class="hint" for="importBox">Én spiller per linje: navn, komma, nivå. For eksempel «Emil Hansen, 1» eller «Noah Berg, 1,5». Uten nivå får spilleren nivå 2.</label>
+      <label class="hint" for="importBox">Én spiller per linje: navn, komma, nivå. For eksempel «Emil Hansen, 1» eller «Noah Berg, 1,5». Uten nivå får spilleren nivå 2. Etternavnene forkortes.</label>
       <textarea id="importBox"></textarea>
       <div class="row">
         <button class="btn" id="importAdd">Legg til i listen</button>
@@ -1185,6 +1206,8 @@ function dailyReset(){
   /* Rydder bort automatiske historikk-oppføringer fra dager uten trening (fra den gamle dag-for-dag-nullstillingen). */
   const stray=h=>h.auto&&!isWedStr(h.date)&&!(S.stats||[]).some(x=>x.d===String(h.date).slice(0,10));
   if(Array.isArray(S.history)&&S.history.some(stray)){ S.history=S.history.filter(h=>!stray(h)); if(S.presentDay===nw) save(); }
+  /* f133: «mangler opprop» på en dag i en ferie eller pause var aldri en trening */
+  const noTr=x=>x.src==='mangler'&&inBreak(x.d)&&!isWedStr(x.d); if((S.stats||[]).some(noTr)){ S.stats=S.stats.filter(x=>!noTr(x)); if(S.presentDay===nw) save(); }
   if(S.presentDay===nw) return;
   /* Har det vært en trening siden oppmøtet ble satt? (Eldre data kan ha en vilkårlig dato.) */
   const passed=!S.presentDay||S.presentDay<=lastWedBefore(td);
@@ -1385,9 +1408,10 @@ function drawTeams(){
 /* «+ Legg til spiller» i oppropet (v95). */
 let rollAdd=false, rollAddMsg='', rollNew=null;
 function addRollPlayer(raw){
-  const name=String(raw||'').trim().replace(/\s+/g,' '); if(!name||!CANS) return;
-  const ex=S.players.find(p=>norm(p.name)===norm(name));
-  if(ex){ rollAddMsg=`«${esc(ex.name)}» står allerede i listen${S.present[ex.id]?'':' – trykk på navnet hvis spilleren er her'}.`; rollNew=ex.id; rollAdd=false; render(); return; }
+  let name=String(raw||'').trim().replace(/\s+/g,' '); if(!name||!CANS) return;
+  const ex=nameTwin(name,S.players);
+  if(ex){ rollAddMsg=`«${esc(ex.name)}» står allerede i listen${S.present[ex.id]?'':' – trykk på navnet hvis spilleren er her'}.${twinTxt(name,ex)}`; rollNew=ex.id; rollAdd=false; render(); return; }
+  name=shortName(name,S.players);
   const lv=(S.settings&&S.settings.levels)||3, p={id:uid(),name,level:lv,since:todayStr()};   /* since (v101): statistikken regner oppmøtet fra denne datoen */
   S.players.push(p); S.present[p.id]=true; if(S.teams&&S.teams.present) S.teams.present[p.id]=true;
   S.added=(S.added||[]).filter(a=>a.id!==p.id).concat([{id:p.id,name,level:lv,since:p.since}]);
@@ -1897,7 +1921,7 @@ function playerSheet(id){
     <div class="hint">Nivå 1 er sterkest. ½ betyr at spilleren kan gå i begge nivåene.</div><div class="say2 bad" id="plMsg" hidden></div>
     <button type="button" class="btn primary" id="plOk">Lagre</button><button type="button" class="btn danger" id="plDel">Slett spilleren</button><button type="button" class="linkbtn" data-x>Avbryt</button>`);
   const seg=()=>levelSeg($('plLv'),lv,l=>{ lv=l; seg(); },S.settings.levels); seg();
-  $('plOk').onclick=()=>{ const n=$('plName').value.trim().replace(/\s+/g,' '), twin=S.players.find(x=>x.id!==id&&norm(x.name)===norm(n));
+  $('plOk').onclick=()=>{ const n=shortName($('plName').value,S.players.filter(x=>x.id!==id)), twin=S.players.find(x=>x.id!==id&&norm(x.name)===norm(n));
     if(!n||twin){ $('plMsg').hidden=false; $('plMsg').textContent=n?`«${twin.name}» finnes fra før.`:'Skriv et navn.'; return; }
     p.name=n; p.level=lv; o.remove(); save(); render(); };
   $('plDel').onclick=()=>{ if($('plDel').dataset.c!=='1'){ $('plDel').dataset.c='1'; $('plDel').textContent='Bekreft: slett '+p.name; return; }
@@ -1946,9 +1970,9 @@ function renderVenueSettings(){
     if(!(v>=5&&v<=130)){ renderVenueSettings(); return; } if(i.dataset.vl) cur[0]=v; else cur[1]=v;
     S.settings.venueSizes=Object.assign({},S.settings.venueSizes||{},{[p]:cur}); save(); render(); });
   const d=$('venueDefaults'), def=S.settings.venueDefault||{st:{place:'hall',part:'kvart'},sp:{place:'hall',part:'halv'}};
-  const opt=(o,cur)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===cur?'selected':''}>${esc(t)}</option>`).join('');
+  const opt=(o,cur)=>Object.entries(o).map(([k,t])=>`<option value="${k}"${o===VENUES?` data-kort="${esc(VSHORT[k]||t)}"`:''} ${k===cur?'selected':''}>${esc(t)}</option>`).join('');
   d.innerHTML=[['st','Standard for øvelsene'],['sp','Standard for spillet']].map(([k,t])=>`<div class="row spread" style="gap:8px;flex-wrap:wrap"><span>${t}</span><span class="row" style="gap:6px">
-    <select data-dp="${k}">${opt(VENUES,def[k].place)}</select><select data-dq="${k}">${opt(PARTS,def[k].part)}</select></span></div>`).join('')
+    <select data-dp="${k}" data-ui="knapper" aria-label="${t}: sted">${opt(VENUES,def[k].place)}</select><select data-dq="${k}" data-ui="knapper" aria-label="${t}: del av banen">${opt(PARTS,def[k].part)}</select></span></div>`).join('')
     +'<div class="hint">Gjelder hver trening til den som lager gruppene velger noe annet i «Dagens økt» (gjelder da bare den treningen).</div>';
   d.querySelectorAll('select').forEach(x=>x.onchange=()=>{ const k=x.dataset.dp||x.dataset.dq, n=JSON.parse(JSON.stringify(def));
     if(x.dataset.dp) n[k].place=x.value; else n[k].part=x.value; S.settings.venueDefault=n; save(); render(); });
@@ -2413,16 +2437,19 @@ let CALSIG=null, CALM={}, PDC=new Map();
 const slots=()=>{ const f=S.wheel&&S.wheel.fixed; return Array.isArray(f)&&f.length?f:SLOT0; };
 const slotLive=(f,s)=>(!f.from||s>=f.from)&&(!f.to||s<=f.to);
 const slotOn=s=>slots().find(f=>f.dow===dowOf(s)&&slotLive(f,s))||null;
-const trainRaw=s=>{ const m=CALM[s]; return m&&m.off?false:!!(m&&m.add)||!!slotOn(s); };
+/* Pause = dager mellom to perioder (juleferie, sommer). Der er det ingen fast trening (f133). En trening som er lagt til eller flyttet dit, teller. */
+const inBreak=s=>{ let a=false,b=false; for(const p of WHEEL){ if(s>=p.start&&s<=p.end) return false; if(p.end<s) a=true; else if(p.start>s) b=true; } return a&&b; };
+/* all=true: se bort fra pausene (når en periode skal utvides inn i en pause) */
+const trainRaw=(s,all)=>{ const m=CALM[s]; return m&&m.off?false:!!(m&&m.add)||(!!slotOn(s)&&(all===true||!inBreak(s))); };
 function calSync(){
   const w=S.wheel||{}, sig=JSON.stringify([w.fixed||0,w.cal||0,w.periods||0]); if(sig===CALSIG) return; CALSIG=sig; PDC=new Map(); CALM={};
+  WHEEL.splice(0,WHEEL.length,...(Array.isArray(w.periods)&&w.periods.length?w.periods:WHEEL0).map(p=>Object.assign({},p)));
   (Array.isArray(w.cal)?w.cal:[]).forEach(c=>{
     if(c.k==='ekstra'){ if(!trainRaw(c.d)) CALM[c.d]={add:1,extra:1,time:c.time}; return; }
     if(!trainRaw(c.d)) return;
     if(c.k==='avlys') CALM[c.d]={off:1};
     else if(c.k==='tid') CALM[c.d]=Object.assign({},CALM[c.d]||{},{time:c.time});
     else if(c.k==='flytt'&&!trainRaw(c.to)){ const o=CALM[c.d]||{}; CALM[c.to]={add:1,from:o.from||c.d,time:c.time||null}; CALM[c.d]={off:1,to:c.to}; } });
-  WHEEL.splice(0,WHEEL.length,...(Array.isArray(w.periods)&&w.periods.length?w.periods:WHEEL0).map(p=>Object.assign({},p)));
 }
 /* Den faste treningen en dato hører til (også når den er flyttet) */
 const slotOf=s=>{ const m=CALM[s]; return slotOn((m&&m.from)||s); };
@@ -2442,7 +2469,7 @@ const weeksTxt=p=>{ const a=wkOf(p.start).w, b=wkOf(p.end).w; return a===b?'Uke 
 function wheelNow(){
   calSync();
   const nw=nextWed(), today=todayStr();
-  for(const p of WHEEL){ const ds=periodDates(p); const i=ds.indexOf(nw); if(i>-1) return {kind:'in',p,date:nw,i,n:ds.length,isToday:nw===today}; }
+  for(const p of WHEEL){ const ds=periodDates(p); const i=ds.indexOf(nw); if(i>-1) return i===0&&today<p.start&&inBreak(addD(p.start,-1))?{kind:'pause',p,date:nw,trainDate:nw}:{kind:'in',p,date:nw,i,n:ds.length,isToday:nw===today}; }
   const up=WHEEL.find(p=>periodDates(p)[0]>nw);
   if(!up) return {kind:'done'};
   const first=WHEEL[0]===up;
@@ -2661,6 +2688,27 @@ function sheet(id,html){
   o.innerHTML=`<div class="sheet-box sheet-lg">${html}</div>`; o.addEventListener('click',e=>{ if(e.target===o||e.target.closest('[data-x]')) o.remove(); }); document.body.appendChild(o); return o;
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.querySelectorAll('.sheet.dyn').forEach(o=>o.remove()); });
+/* ---------- Valg uten nedtrekkslister (v108, f130) ----------
+   Koden kan fortsatt lage <select>; den skjules og erstattes med knapper (data-ui="knapper" eller "dager") eller en knapp som åpner et vindu med valgene.
+   Valget settes på <select>, som sender input og change, så resten av koden er uendret. <option data-kort="…"> = kort tekst på knappen. */
+function pkSet(sel,v){ if(sel.value===v) return; sel.value=v; ['input','change'].forEach(t=>sel.dispatchEvent(new Event(t,{bubbles:true}))); }
+function pkUp(sel){
+  sel.classList.add('pk-src'); const ui=sel.dataset.ui, name=sel.getAttribute('aria-label')||((sel.closest('label')||{firstChild:null}).firstChild||{}).textContent||'Velg';
+  if(ui){ const d=document.createElement('div'); d.className='pk noprint'+(ui==='dager'?' days':''); d.setAttribute('role','group'); d.setAttribute('aria-label',name.trim());
+    const draw=()=>{ [...d.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===sel.selectedIndex))); };
+    [...sel.options].forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=o.dataset.kort||o.textContent; if(o.dataset.kort) b.setAttribute('aria-label',o.textContent); b.disabled=sel.disabled;
+      b.onclick=ev=>{ ev.preventDefault(); pkSet(sel,o.value); draw(); }; d.appendChild(b); });
+    draw(); sel.after(d); return; }
+  const b=document.createElement('button'); b.type='button'; b.className='pkbtn noprint'; b.disabled=sel.disabled; b.setAttribute('aria-haspopup','dialog');
+  const draw=()=>{ const o=sel.options[sel.selectedIndex]; b.innerHTML=`<span>${esc(o?o.textContent:'Velg')}</span>`; b.setAttribute('aria-label',name.trim()+': '+(o?o.textContent:'')); }; draw();
+  b.onclick=ev=>{ ev.preventDefault(); const row=o=>sel.dataset.ph!==undefined&&!o.value?'':`<button type="button" class="lrow2" role="radio" aria-checked="${o.selected}" data-ix="${o.index}"><span>${esc(o.textContent)}</span></button>`;
+    const w=sheet('pkSheet',`<h2>${esc(name.trim())}</h2><div class="pklist" role="radiogroup" aria-label="${esc(name.trim())}">${[...sel.children].map(c=>c.tagName==='OPTGROUP'?`<div class="label">${esc(c.label)}</div>`+[...c.children].map(row).join(''):row(c)).join('')}</div><button type="button" class="linkbtn" data-x>Avbryt</button>`);
+    w.querySelectorAll('[data-ix]').forEach(x=>x.onclick=()=>{ w.remove(); pkSet(sel,sel.options[Number(x.dataset.ix)].value); draw(); });
+    const c=w.querySelector('[aria-checked="true"]'); if(c) c.scrollIntoView({block:'center'}); };
+  sel.after(b);
+}
+const pkScan=()=>document.querySelectorAll('select:not(.pk-src)').forEach(pkUp);
+new MutationObserver(pkScan).observe(document.body,{childList:true,subtree:true}); pkScan();
 let toastT=null;
 function toast(txt,undo){ const o=$('toast'); if(o) o.remove(); clearTimeout(toastT); const d=document.createElement('div'); d.id='toast'; d.className='toast noprint'; d.setAttribute('role','status');
   d.innerHTML=`<span>${esc(txt)}</span>${undo?'<button type="button">Angre</button>':''}`; if(undo) d.querySelector('button').onclick=()=>{ d.remove(); undo(); }; document.body.appendChild(d); toastT=setTimeout(()=>d.remove(),undo?9000:4500); }
@@ -2774,7 +2822,7 @@ function renderPeriods(cur){
     const fill=()=>{ if(d.querySelector('.wh-in')) return; const box=document.createElement('div'); box.className='wh-in'; const nx=wheelNow().date, ds=periodDates(p);
       const all=[...new Set(ds.concat(Object.keys(CALM).filter(x=>CALM[x].off&&x>=p.start&&x<=p.end)))].sort();
       box.innerHTML=`${ck?`<div class="note"><b>Temaet har ${ck.have} øvelser, og perioden trenger ${ck.need}</b>${ck.per>1?` (5 per trening, ${ck.per} treninger i uken)`:''}. Appen fyller på med øvelser fra andre temaer.</div>`:''}
-        <label class="fld">Tema<select data-th aria-label="Tema for ${esc(p.name)}">${THEMES.map((n,i)=>`<option value="${i}"${t===i?' selected':''}>${esc(n)}</option>`).join('')}<option value="x"${t===null?' selected':''}>Mye spill (ingen tema)</option></select></label>
+        <div class="fld">Tema<select data-th data-ui="knapper" aria-label="Tema for ${esc(p.name)}">${THEMES.map((n,i)=>`<option value="${i}"${t===i?' selected':''}>${esc(n)}</option>`).join('')}<option value="x"${t===null?' selected':''}>Mye spill (ingen tema)</option></select></div>
         <div class="row">${ds.length?'<button type="button" class="btn" data-pl>Planlegg øvelsene</button>':''}<button type="button" class="btn" data-ed>Endre navn og dato</button></div>
         <div class="wh-tr"><span class="label">Treningene</span>${all.map(x=>{ const m=CALM[x]||{}, lock=m.off||calDone(x);
           return `<button type="button" class="lrow2${m.off?' offd':''}${x<td?' past':''}" data-d="${x}"${lock?' disabled':''}><span>${esc(cap(dText(x,{weekday:'short',day:'numeric',month:'long'})))}</span><span class="st">${m.off?(m.to?'flyttet til '+esc(dText(m.to)):'avlyst'):x<td?'ferdig':m.from?'flyttet':m.extra?'ekstra':m.time?kl(m.time):''}</span></button>`; }).join('')}</div>`;
@@ -2812,7 +2860,7 @@ function perSheet(id){
   const p=L0[i], begun=!isNew&&p.start<=todayStr();
   const o=sheet('perSheet',`<h2>${isNew?'Ny periode':esc(p.name)}</h2>
     <label class="fld">Navn<input type="text" id="peN" value="${esc(p.name)}" maxlength="40"></label>
-    ${isNew?`<label class="fld">Tema<select id="peT">${THEMES.map((n,k)=>`<option value="${k}">${esc(n)}</option>`).join('')}<option value="x">Mye spill (ingen tema)</option></select></label>`:''}
+    ${isNew?`<div class="fld">Tema<select id="peT" data-ui="knapper" aria-label="Tema">${THEMES.map((n,k)=>`<option value="${k}">${esc(n)}</option>`).join('')}<option value="x">Mye spill (ingen tema)</option></select></div>`:''}
     <div class="fr"><label class="fld">Start<input type="date" id="peA" value="${p.start}"${begun?' disabled':` min="${todayStr()}"`}></label><label class="fld">Slutt<input type="date" id="peB" value="${p.end}" min="${todayStr()}"></label></div>
     ${begun?'<div class="hint">Perioden har startet, så startdatoen er låst.</div>':''}
     <div class="say2" id="peSay" hidden></div>
@@ -2824,7 +2872,7 @@ function perSheet(id){
       if(a&&a.end>=s&&a.end>e&&e){ const tail=Object.assign({},a,{id:'p'+uid(),name:a.name+' (del 2)',start:addD(e,1),t:periodTheme(a)}); B[k-1]=Object.assign({},a,{end:addD(s,-1)}); B.splice(k,0,n,tail); } else B.splice(k,0,n); }
     R=perFit(B,k,s,e); if(!R.err&&!$('peN').value.trim()) R={err:'Skriv et navn.'};
     if(!R.err){ const q=R.L[k]; q.name=$('peN').value.trim(); if(isNew) q.t=$('peT').value==='x'?null:Number($('peT').value); }
-    const n=R.err?0:(()=>{ let c=0; for(let d=s;d<=e;d=addD(d,1)) if(trainRaw(d)) c++; return c; })();
+    const n=R.err?0:(()=>{ let c=0; for(let d=s;d<=e;d=addD(d,1)) if(trainRaw(d,true)) c++; return c; })();
     $('peSay').hidden=false; $('peSay').className='say2'+(R.err?' bad':''); $('peSay').textContent=R.err||[`${n} ${n===1?'trening':'treninger'}.`].concat(R.near).join(' '); $('peOk').disabled=!!R.err; };
   ['peN','peA','peB','peT'].forEach(k=>{ if($(k)) $(k).oninput=up; }); up();
   const put=(L,txt)=>{ const prev=wheelSnap(); o.remove(); wheelS().periods=L.map(x=>{ const y=Object.assign({},x); delete y.fresh; return y; }); save(); render(); toast(txt,()=>wheelBack(prev)); };
@@ -2849,8 +2897,9 @@ function fixSheet(f){
   const isNew=!f, td=todayStr(), begun=!isNew&&(!f.from||f.from<td), cur=slots().find(x=>slotLive(x,td))||{};
   const v=f||{dow:cur.dow===2?4:2,time:cur.time||'17:00',from:'',to:''}, min=v.min||(Number(S.settings.minutes)===75?75:60), from0=isNew||begun?td:f.from;
   const o=sheet('fixSheet',`<h2>${isNew?'Ny fast trening':`${esc(cap(DOWN[f.dow]))} ${kl(f.time)}`}</h2>
-    <div class="fr"><label class="fld">Dag<select id="fxD">${[1,2,3,4,5,6,7].map(k=>`<option value="${k}"${k===v.dow?' selected':''}>${cap(DOWN[k])}</option>`).join('')}</select></label><label class="fld">Klokkeslett<input type="time" id="fxT" value="${v.time||''}"></label></div>
-    <div class="fr"><label class="fld">Lengde<select id="fxM"><option value="60"${min===60?' selected':''}>60 min</option><option value="75"${min===75?' selected':''}>75 min</option></select></label><label class="fld">Bane<select id="fxP"><option value="">Som i «Baner»</option>${Object.entries(VENUES).map(([k,t])=>`<option value="${k}"${v.place===k?' selected':''}>${esc(t)}</option>`).join('')}</select></label></div>
+    <div class="fld">Dag<select id="fxD" data-ui="dager" aria-label="Dag">${[1,2,3,4,5,6,7].map(k=>`<option value="${k}" data-kort="${cap(DOWN[k]).slice(0,3)}"${k===v.dow?' selected':''}>${cap(DOWN[k])}</option>`).join('')}</select></div>
+    <div class="fr"><label class="fld">Klokkeslett<input type="time" id="fxT" value="${v.time||''}"></label><div class="fld">Lengde<select id="fxM" data-ui="knapper" aria-label="Lengde"><option value="60"${min===60?' selected':''}>60 min</option><option value="75"${min===75?' selected':''}>75 min</option></select></div></div>
+    <div class="fld">Bane<select id="fxP" data-ui="knapper" aria-label="Bane"><option value="">Som i «Baner»</option>${Object.entries(VENUES).map(([k,t])=>`<option value="${k}" data-kort="${esc(VSHORT[k]||t)}"${v.place===k?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
     <div class="fr"><label class="fld">${begun?'Endringen gjelder fra':'Gjelder fra'}<input type="date" id="fxA" value="${from0}" min="${td}"></label><label class="fld">Til (valgfritt)<input type="date" id="fxB" value="${v.to||''}" min="${td}"></label></div>
     <div class="say2" id="fxSay"></div><button type="button" class="btn primary" id="fxOk">${isNew?'Legg til':'Lagre'}</button>
     ${isNew||slots().filter(x=>!x.to||x.to>=td).length<2?'':'<button type="button" class="btn danger" id="fxDel">Avslutt denne treningen</button>'}<button type="button" class="linkbtn" data-x>Avbryt</button>`);
@@ -3414,7 +3463,7 @@ function nameBox(r,ids,bib){
 function venueRow(P){
   const ed=NX_ENV.canSess&&!P.w.preview, E=NX_ENV;
   const one=(k,t,f)=>ed?`<div class="row nx-ven noprint" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="hint"><b>${t}:</b></span>
-      <select data-vp="${k}" aria-label="${t}: sted">${Object.entries(E.VENUES).map(([v,n])=>`<option value="${v}" ${v===f.place?'selected':''}>${esc(n)}</option>`).join('')}</select>
+      <select data-vp="${k}" data-ui="knapper" aria-label="${t}: sted">${Object.entries(E.VENUES).map(([v,n])=>`<option value="${v}" data-kort="${esc((E.VSHORT||{})[v]||n)}" ${v===f.place?'selected':''}>${esc(n)}</option>`).join('')}</select>
       <div class="seg" role="group" aria-label="${t}: del av banen">${Object.entries(E.PARTS).map(([v,n])=>`<button type="button" data-vk="${k}" data-v="${v}" aria-pressed="${v===f.part}">${n}</button>`).join('')}</div>
       <span class="hint">${E.mfmt(f.w)} × ${E.mfmt(f.h)} m</span></div>`
     :`<div class="hint"><b>${t}:</b> ${esc(fieldLabel(f))}</div>`;
@@ -3969,7 +4018,7 @@ function render(){
     return `<div class="nx-st"><span class="nx-num" style="background:${bib?bib.c:'var(--ink)'};color:${bib?bib.t:'var(--surface)'}">${i+1}</span>
       <div class="nx-t"><a href="#nx-card-${i}"><b>${esc(e.title)}</b></a>${CP.any?`<span class="nx-coach">${CP.byStation[i]?'Trener: '+esc(CP.byStation[i]):'<span style="color:#9A5B00">Ingen trener – ta den sammen med stasjonen ved siden av</span>'}</span>`:''}<span class="hint">${esc(e.cat)} · ${b} ${b===1?'ball':'baller'}${r.shrunk?` · krympet til ${Math.round(r.w)} × ${Math.round(r.h)} m`:''}${NX_ENV.canEdit&&!P.auto(i)?' · <b>valgt manuelt</b>':''}</span>
       ${bib?`<div class="nx-grp"><div class="nx-gl"><span class="nx-sw" style="background:${bib.c}"></span>Starter her: ${esc(bib.n)} gruppe</div><ul>${NX_ENV.grpLis(i)}</ul></div>`:''}
-      ${NX_ENV.canEdit?`<select data-i="${i}" aria-label="Øvelse på stasjon ${i+1}">${optionsFor(e,P)}</select>`:''}${NX_ENV.canSess&&CP.present.length>1?`<select data-c="${i}" class="nx-csel" aria-label="Trener på stasjon ${i+1}"><option value="">Bytt trener …</option>${CP.present.filter(c=>c!==CP.byStation[i]).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>`:''}</div></div>`;}).join('');
+      ${NX_ENV.canEdit?`<select data-i="${i}" aria-label="Øvelse på stasjon ${i+1}">${optionsFor(e,P)}</select>`:''}${NX_ENV.canSess&&CP.present.length>1?`<select data-c="${i}" class="nx-csel" data-ph aria-label="Trener på stasjon ${i+1}"><option value="">Bytt trener …</option>${CP.present.filter(c=>c!==CP.byStation[i]).sort((a,b)=>a.localeCompare(b,'nb',{numeric:true})).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>`:''}</div></div>`;}).join('');
   const anyOv=P.picks.some((e,i)=>!P.auto(i));
   if($('nxClockWrap')) $('nxClockWrap').innerHTML=clockHtml(P);
   setTimeout(schedMark,0);
@@ -4730,6 +4779,7 @@ return {internLock:ikLock,internLate:ikLate,internTeamOf:ikTeamOf,internCall:ikC
 
 /* ---------- Baner (v92) ---------- */
 const VENUES={hall:'Manglerud Fotballhall',k11:"Manglerud Kunstgress 11'er",k7:"Manglerud Kunstgress 7'er"};
+const VSHORT={hall:'Hallen',k11:"11'er",k7:"7'er"};   /* kort navn på knappene (f130) */
 const PARTS={hel:'Hel',halv:'Halv',kvart:'Kvart'};
 const VDEF_SIZE={hall:[99.4,63],k11:[99.4,63],k7:[60,40]};          /* hel bane; kvart 11'er = 49,7 × 31,5 (målt 4. okt) */
 const venueHel=p=>{ const v=(S.settings.venueSizes||{})[p]; return Array.isArray(v)&&v[0]>0&&v[1]>0?v:VDEF_SIZE[p]; };
@@ -4748,7 +4798,7 @@ function venueFor(date){
 const NX_ENV={
   mixed:()=>!!(lockOn()||{}).mix,
   calNote:d=>calNoteHtml(d), startTime:d=>startTimeFor(d), calSync:()=>calSync(), trackOf:d=>trackOf(d), minFor:d=>stMin(d),
-  VENUES,PARTS,venue:venueFor,mfmt,
+  VENUES,VSHORT,PARTS,venue:venueFor,mfmt,
   setVenue:(k,v,date)=>{ if(!CANS) return; if(!S.venue||S.venue.day!==date) S.venue={day:date}; S.venue[k]=v; save(); render(); },
   openCall:k=>openCall(0,k),
   grpLis:i=>{ const L=lockOn(), late=new Set((L&&L.late)||[]);
@@ -4817,15 +4867,21 @@ $('noneBtn').onclick=()=>{S.present={};save();render();};
 $('pasteToggle').onclick=()=>{const p=$('pastePanel');p.classList.toggle('hidden');};
 /* Fornavn + forbokstav i siste navn: «Ola Martin Nordmann» og «Ola N.» gir begge «ola n». */
 const nameKey=s=>{const w=norm(s).split(' ').filter(Boolean);return w.length<2?w.join(''):w[0]+' '+w[w.length-1][0];};
-/* Forkortet navn: fornavn + forbokstav i etternavnet. Blir to spillere like, brukes to bokstaver. */
-function shortName(name,all){
-  const w=String(name).trim().split(/\s+/); if(w.length<2) return name.trim();
-  const last=w[w.length-1]; if(/^[A-ZÆØÅa-zæøå]{1,2}\.$/.test(last)&&w.length===2) return name.trim();
-  const mk=k=>w[0]+' '+last.slice(0,k).toUpperCase().replace(/^(.)(.*)$/,(m,a,b)=>a+b.toLowerCase())+'.';
-  let r=mk(1);
-  if(all){ const twin=all.some(q=>q.name!==name&&String(q.name).trim().split(/\s+/)[0]===w[0]&&(String(q.name).trim().split(/\s+/).pop()[0]||'').toUpperCase()===last[0].toUpperCase()); if(twin) r=mk(2); }
-  return r;
+/* Forkortet navn (f132): «Ola Nordmann» blir «Ola N.». Er det to som blir like, tas flere bokstaver med: «Ola No.». Allerede forkortede navn røres ikke.
+   others = de andre spillerne. */
+const SHORTRE=/^\p{L}{1,4}\.$/u, nmKey=x=>String(x).toLocaleLowerCase('nb').replace(/\.$/,'');
+function shortName(name,others){
+  const w=String(name).trim().split(/\s+/), last=w[w.length-1]; if(w.length<2||SHORTRE.test(last)) return w.join(' ');
+  const L=[...last], same=(others||[]).map(q=>String(q.name).trim().split(/\s+/)).filter(q=>q.length>1&&nmKey(q[0])===nmKey(w[0])).map(q=>nmKey(q[q.length-1]));
+  for(let k=1;k<L.length;k++){ const c=L.slice(0,k).join(''); if(!same.some(x=>x.startsWith(nmKey(c)))) return w[0]+' '+c.charAt(0).toLocaleUpperCase('nb')+c.slice(1).toLocaleLowerCase('nb')+'.'; }
+  return w.join(' ');
 }
+/* Står spilleren (trolig) i listen fra før? Likt navn, eller et fullt navn som passer med en forkortelse («Ola Nordmann» og «Ola N.»). */
+function nameTwin(name,others){
+  const w=String(name).trim().split(/\s+/), last=w[w.length-1], ex=others.find(q=>norm(q.name)===norm(name)); if(ex||w.length<2||SHORTRE.test(last)) return ex||null;
+  return others.find(q=>{ const v=String(q.name).trim().split(/\s+/); return v.length>1&&SHORTRE.test(v[v.length-1])&&nmKey(v[0])===nmKey(w[0])&&nmKey(last).startsWith(nmKey(v[v.length-1])); })||null;
+}
+const twinTxt=(name,ex)=>norm(ex.name)===norm(name)?'':` Er dette en annen spiller, skriv «${esc(shortName(name,S.players))}».`;
 function matchNames(text){
   const lines=text.split(/[\n,;]+/).map(s=>s.trim()).filter(s=>s.length>1);
   const found=new Set(),miss=[];
@@ -5001,7 +5057,9 @@ $('pAct').onclick=e=>{ if(e.target===$('pAct')) closeAct(); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&actId) closeAct(); if(e.key==='Escape'&&!$('callView').classList.contains('hidden')) closeCall(false); });
 $('selCancel').onclick=()=>{sel=null;rerender();};
 $('toExercises').onclick=()=>{tab='ovelser';confirmKey=null;render();window.scrollTo(0,0);};$('addBtn').onclick=()=>{
-  const n=$('newName').value.trim(); if(!n) return;
+  const raw=$('newName').value.trim().replace(/\s+/g,' '), msg=t=>{ $('newMsg').innerHTML=t; }; if(!raw) return;
+  const ex=nameTwin(raw,S.players); if(ex){ msg(`<div class="note">«${esc(ex.name)}» finnes fra før.${twinTxt(raw,ex)}</div>`); return; }
+  const n=shortName(raw,S.players); msg(`<div class="ok"><b>${esc(n)}</b> er lagt til.</div>`);
   if(S.sample){S.sample=false;}
   const p={id:uid(),name:n,level:newLevel,since:todayStr()}; S.players.push(p); S.present[p.id]=true; S.teams.present[p.id]=true; $('newName').value=''; save(); render(); $('newName').focus();
 };
@@ -5018,7 +5076,7 @@ function parseImport(){
 function doImport(replace){
   const {out,bad}=parseImport(); if(!out.length){$('importMsg').innerHTML='<div class="note">Listen er tom.</div>';return;}
   if(replace){S.players=[];S.present={};S.groups=null;S.history=[];S.teams.present={};S.teams.current=null;S.teams.history=[];}
-  out.forEach(p=>{S.players.push(p);S.present[p.id]=true;S.teams.present[p.id]=true;}); S.sample=false; save(); render();
+  out.forEach(p=>{p.name=shortName(p.name,S.players);S.players.push(p);S.present[p.id]=true;S.teams.present[p.id]=true;}); S.sample=false; save(); render();
   $('importMsg').innerHTML=`<div class="ok">La til ${out.length} spillere.${bad.length?` ${bad.length} manglet nivå og fikk nivå ${Math.min(2,S.settings.levels)}.`:''}</div>`;
 }
 $('importAdd').onclick=()=>doImport(false);
