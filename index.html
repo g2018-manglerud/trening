@@ -664,7 +664,9 @@ details[open]>.sumrow::after{transform:rotate(45deg)}
 .tw-nav{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom,0px));background:var(--surface);padding:8px 0 calc(12px + env(safe-area-inset-bottom,0px));margin-bottom:-12px}.tw-nav .btn{flex:1}
 .tw-t .chip{min-height:44px;font-size:16px;padding:8px 16px}
 #coachList .btn,#coachList select{min-height:44px}
+#coachList .prow{flex-wrap:nowrap}#coachList .pn{min-width:64px}#coachList select{min-width:0!important}
 #tHead h2{font-size:26px}
+.mixrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:15px}.mixrow span{flex:1 1 180px}.mixrow .btn{min-height:44px}
 .fld input,.fld select{font:600 16px var(--body);color:var(--ink);background:var(--surface);border:1px solid var(--btn-line);border-radius:10px;min-height:48px;padding:8px 10px;width:100%;text-align:left;-webkit-appearance:none;appearance:none}
 .fld select{-webkit-appearance:auto;appearance:auto}
 .fr{display:flex;gap:10px;flex-wrap:wrap}
@@ -1211,7 +1213,7 @@ function renderRoll(){
   const n=presentPlayers().length;
   /* v105 (f101): overskrift med trenervalget som liten knapp; navnene i tre kolonner sortert nedover */
   const cl=((S.teams&&S.teams.coaches)||[]).filter(c=>c.name), cn=cl.filter(c=>(S.coachPresent||{})[c.name]).length;
-  box.innerHTML=`<div class="rhd"><h2>Opprop · ${n} av ${S.players.length}</h2>${cl.length?`<button type="button" class="btn small" id="rollCoachBtn" aria-expanded="${document.body.classList.contains('coach-open')}">${cn?'Trenere: '+cn:'Velg trenere'} ›</button>`:''}</div>`;
+  box.innerHTML=`<div class="rhd"><div><h2>Opprop · ${n} av ${S.players.length}</h2>${S.presentDay&&tracksAt(S.presentDay)>1?`<div class="hint">${esc(cap(dLong(S.presentDay)))}</div>`:''}</div>${cl.length?`<button type="button" class="btn small" id="rollCoachBtn" aria-expanded="${document.body.classList.contains('coach-open')}">${cn?'Trenere: '+cn:'Velg trenere'} ›</button>`:''}</div>`;
   const ul=document.createElement('ul'); ul.className='rgrid'; ul.style.gridTemplateRows=`repeat(${Math.max(1,Math.ceil(S.players.length/3))},33px)`;
   S.players.slice().sort((a,b)=>a.name.localeCompare(b.name,'nb')).forEach(p=>{
     const li=document.createElement('li'), b=document.createElement('button'); b.type='button';
@@ -1272,6 +1274,8 @@ function renderRoll(){
     const g=document.createElement('button'); g.type='button'; g.className='btn small primary'; g.textContent='Vis gruppene';
     g.onclick=()=>openCall(0);
     o.appendChild(document.createElement('br')); o.appendChild(g); d.appendChild(o);
+    { const m=document.createElement('div'); m.className='mixrow'; m.id='rollMix'; m.innerHTML=`<span>${L.mix?'Gruppene har blandede nivåer i dag. Neste trening er de som vanlig igjen.':'Gruppene er delt etter nivå.'}</span>`;   /* v108 (f110) */
+      const b=document.createElement('button'); b.type='button'; b.className='btn small'; b.id='rollMixBtn'; b.textContent=L.mix?'Bytt tilbake':'Bytt til blandede nivåer'; b.onclick=mixToggle; m.appendChild(b); d.appendChild(m); }
     /* «Del inn på nytt» bare når gruppene er blitt skjeve (mange kom sent eller gikk hjem fra samme gruppe). */
     const sz=(T?T.eff:[]).map(x=>x.ids.length), hi=sz.length?Math.max(...sz):0, lo=sz.length?Math.min(...sz):0;
     if(hi-lo>=3){ const u=document.createElement('div'); u.className='note';
@@ -1364,10 +1368,10 @@ function addRollPlayer(raw){
   let moved=null;
   if(S.groups&&S.groups.length){
     S.groupLevels=S.groupLevels||{}; S.groupLevels[p.id]=lv;
-    const L=lockOn(), LM=levMap(), lvl=id=>LM.get(id)||2;
+    const L0=lockOn(), L=L0&&L0.mix?null:L0, LM=levMap(), lvl=id=>LM.get(id)||2;   /* blandet i dag: bare den faste gruppa her; dagens gruppe gis som sen ankomst */
     const mem=i=>(L?L.groups[i]:S.groups[i]).filter(id=>S.present[id]&&byId(id)&&id!==p.id);
     const mean=i=>{ const g=mem(i); return g.length?g.reduce((a,id)=>a+lvl(id),0)/g.length:0; };
-    const rank=S.groups.map((g,i)=>i).filter(i=>!L||L.used.includes(i)).sort((a,b)=>mean(b)-mean(a)||a-b);   /* svakeste gruppe først */
+    const rank=S.groups.map((g,i)=>i).filter(i=>!L0||L0.used.includes(i)).sort((a,b)=>mean(b)-mean(a)||a-b);   /* svakeste gruppe først */
     const t=rank[0], up=rank[1];
     S.groups[t].push(p.id); if(L) L.groups[t].push(p.id);
     if(up!==undefined&&mem(t).length+1-mem(up).length>=2){
@@ -1430,7 +1434,7 @@ function playerList(g,ctx){
     const li=document.createElement('li');const b=document.createElement('button');b.type='button';
     const away=ctx==='g'?!S.present[p.id]:!S.teams.present[p.id];
     b.className=(sel===p.id&&selCtx===ctx?'selected ':'')+(away?'absent':'');
-    const fr=ctx==='g'&&!away&&effFrom[p.id]!==undefined?'<span class="away">flyttet i dag</span>':'';
+    const fr=ctx==='g'&&!away&&effFrom[p.id]!==undefined&&!(lockOn()||{}).mix?'<span class="away">flyttet i dag</span>':'';
     b.innerHTML=!CAN?`<span class="pn">${esc(p.name)}</span>${away?'<span class="away">borte</span>':fr}`:ctx==='g'?`<span>${dot(p.level)}<span class="pn">${esc(p.name)}</span></span>${away?'<span class="away">borte</span>':fr}`:`<span>${dot(p.level)}<span class="pn">${esc(p.name)}</span></span>${away?'<span class="away">borte</span>':`<span class="lv">Nivå ${fmt(p.level)}</span>`}`;
     b.disabled=!(ctx==='g'?CANS:CAN);
     b.onclick=()=>{
@@ -1450,6 +1454,18 @@ function moveBtn(foot,g,gi,ctx){
    Samme svar på alle telefoner, siden det ikke er noe tilfeldig her. */
 let effFrom={}, lockAdded=false;
 /* «Lås gruppene»: gjelder bare treningen den ble satt for. */
+/* v108 (f110): blandede nivåer i dag. Bare dagens låste grupper endres; de faste gruppene (S.groups) røres ikke.
+   L.mix.base = gruppene slik de var, så «Bytt tilbake» gir dem igjen. Den som er kommet til i mellomtiden, får plass som sen ankomst. */
+function mixToggle(){
+  const L=lockOn(); if(!L||!CANS) return;
+  if(L.mix){ L.groups=L.mix.base; delete L.mix; }
+  else { todayGroups(); const gl=glFn(), G=L.used.length, base=L.groups.map(g=>g.slice()), all=L.used.flatMap(i=>L.groups[i]).filter(id=>byId(id));
+    const here=all.filter(id=>S.present[id]).map(id=>({id,k:gl(id)+Math.random()*0.9})).sort((a,b)=>a.k-b.k), away=all.filter(id=>!S.present[id]), out=Array.from({length:G},()=>[]);
+    let ord=[]; here.forEach((x,i)=>{ if(i%G===0) ord=[...Array(G).keys()].sort((a,b)=>out[a].length-out[b].length||out[a].reduce((s,id)=>s+gl(id),0)-out[b].reduce((s,id)=>s+gl(id),0)||Math.random()-0.5).reverse(); out[ord[i%G]].push(x.id); });
+    away.forEach((id,i)=>out[i%G].push(id));
+    L.groups=base.map(()=>[]); L.used.forEach((i,k)=>L.groups[i]=out[k]); L.mix={base}; }
+  sel=null; confirmKey=null; save(); render(); openCall(0);
+}
 const lockOn=()=>{ const L=S.lock; return L&&S.groups&&L.day===S.presentDay&&Array.isArray(L.groups)&&L.groups.length===S.groups.length&&Array.isArray(L.used)&&L.used.length?L:null; };
 function todayGroups(){
   if(!S.groups) return null;
@@ -1462,7 +1478,7 @@ function todayGroups(){
     const inL=new Set(L.groups.flat());
     const home={}; S.groups.forEach((g,i)=>g.forEach(id=>home[id]=i));
     const late=S.players.filter(p=>S.present[p.id]&&!inL.has(p.id)).map(p=>p.id).sort();
-    late.forEach(id=>{ let best=null,bs=Infinity; eff.forEach(g=>{const sc=g.ids.length*10+Math.abs(lvl(id)-mean(g.ids))-(home[id]===g.i?0.25:0);if(sc<bs){bs=sc;best=g;}}); best.ids.push(id); L.groups[best.i].push(id); (L.late=L.late||[]).push(id); });
+    late.forEach(id=>{ let best=null,bs=Infinity; eff.forEach(g=>{const sc=g.ids.length*10+(L.mix?g.i*0.001:Math.abs(lvl(id)-mean(g.ids))-(home[id]===g.i?0.25:0));if(sc<bs){bs=sc;best=g;}}); best.ids.push(id); L.groups[best.i].push(id); L.late=L.late||[]; if(!L.late.includes(id)) L.late.push(id); });
     if(late.length) lockAdded=true;
     const from={}; eff.forEach(g=>g.ids.forEach(id=>{ if(home[id]!==g.i) from[id]=home[id]; }));
     return {eff,merged:S.groups.map((g,i)=>i).filter(i=>!L.used.includes(i)),from,absent:S.players.filter(p=>!S.present[p.id]).map(p=>p.id),locked:true};
@@ -1550,7 +1566,7 @@ function renderGroups(){
       n.appendChild(b); }
     if(CANS||T.locked) box.appendChild(n);
   }
-  if(T.merged.length||moved){
+  if(!(lockOn()||{}).mix&&(T.merged.length||moved)){
     const n=document.createElement('div');n.className='ok';n.style.gridColumn='1/-1';
     n.innerHTML=`<b>Justert for i dag:</b> ${T.merged.length?`${T.merged.length===1?'én gruppe er':T.merged.length+' grupper er'} slått sammen med de andre, så det blir ${T.eff.length} grupper. `:''}${moved?`${moved} ${moved===1?'spiller er':'spillere er'} ${T.locked?'i en annen gruppe enn sin faste':'flyttet for å jevne ut'} (merket «flyttet i dag»). `:''}Neste trening er alle tilbake i sin faste gruppe.`;
     box.appendChild(n);
@@ -1982,14 +1998,19 @@ function statsToday(){
   const done=(S.lock&&S.lock.day===td)||(S.intern&&S.intern.day===td); if(!done) return null;
   return {d:td,p:S.players.filter(p=>S.present[p.id]).map(p=>p.id),c:Object.keys(S.coachPresent||{}).filter(k=>S.coachPresent[k]),m:stMin(),src:'idag'};
 }
+/* v108 (f124): flere faste treninger i uken. Ukedagen en trening hører til (en flyttet trening teller på sin vanlige dag). */
+const stDow=d=>{ calSync(); const m=CALM[d]; return dowOf((m&&m.from)||d); };
+function statsDays(T){ const M=[...new Set(T.filter(t=>tracksAt(t.d)>1&&slotOf(t.d)).map(t=>stDow(t.d)))].sort(); return M.length>1?M:[]; }
+const DOWK=['','man','tir','ons','tor','fre','lør','søn'];
 function statsCalc(){
   const now=statsToday(), all=stSort((S.stats||[]).concat(now?[now]:[]));
-  const T=all.filter(x=>x.src!=='mangler'&&x.src!=='avlyst'&&Array.isArray(x.p)), L4=T.slice(-4);
+  const T=all.filter(x=>x.src!=='mangler'&&x.src!=='avlyst'&&Array.isArray(x.p)), L4=T.slice(-4), DD=statsDays(T);
   const pl=S.players.map(p=>{ const TT=p.since?T.filter(t=>t.d>=p.since):T, att=TT.map(t=>t.p.includes(p.id)), n=TT.length, k=att.filter(Boolean).length;   /* nye spillere: fra datoen de ble lagt til */
-    return {p,k,n,pct:n?k/n:0,last4:L4.filter(t=>!p.since||t.d>=p.since).map(t=>t.p.includes(p.id)),lv:stLv(p.level)}; });
+    const days=DD.map(w=>{ const a=TT.filter(t=>stDow(t.d)===w); return {w,k:a.filter(t=>t.p.includes(p.id)).length,n:a.length}; }), best=days.filter(x=>x.n).sort((a,b)=>b.k/b.n-a.k/a.n)[0];
+    return {p,k,n,days,pct:best?best.k/best.n:n?k/n:0,last4:L4.filter(t=>!p.since||t.d>=p.since).map(t=>t.p.includes(p.id)),lv:stLv(p.level)}; });
   const lvs=[...new Set(pl.map(x=>x.lv))].sort((a,b)=>a-b);
   const byLv=lvs.map(lv=>{ const g=pl.filter(x=>x.lv===lv), k=g.reduce((a,x)=>a+x.k,0), n=g.reduce((a,x)=>a+x.n,0), k4=g.reduce((a,x)=>a+x.last4.filter(Boolean).length,0), n4=g.reduce((a,x)=>a+x.last4.length,0);
-    return {lv,cnt:g.length,pct:n?k/n:0,pct4:n4?k4/n4:0}; });
+    return {lv,cnt:g.length,pct:DD.length?(g.length?g.reduce((a,x)=>a+x.pct,0)/g.length:0):n?k/n:0,pct4:n4?k4/n4:0}; });
   const names=[...new Set((S.teams.coaches||[]).map(c=>c.name).filter(Boolean).concat(T.flatMap(t=>t.c||[])))];
   const co=names.map(nm=>{ const TT=T.filter(t=>(t.c||[]).includes(nm)); return {nm,k:TT.length,h:TT.reduce((a,t)=>a+(stLen(t)+ST_PREP)/60,0)}; }).sort((a,b)=>b.k-a.k||a.nm.localeCompare(b.nm,'nb'));
   const hours=co.reduce((a,x)=>a+x.h,0), nco=co.filter(x=>x.k>0).length, hAvg=nco?hours/nco:0;
@@ -1999,7 +2020,7 @@ function statsCalc(){
   const perAdult=cSum?kSum/cSum:0, adultsAvg=TC.length?cSum/TC.length:0;
   /* v102: periodene og temaene fra Årshjulet som treningene har vært i */
   const themes=[]; WHEEL.forEach(p=>{ const ds=periodDates(p), th=periodTheme(p); if(th===null||th===undefined) return; const n=T.filter(t=>ds.includes(t.d)).length; if(n) themes.push({p,th:THEMES[th],n}); });
-  return {all,T,pl,lvs,byLv,co,now,hours,hAvg,nco,avg,kids,perAdult,adultsAvg,themes};
+  return {all,T,DD,pl,lvs,byLv,co,now,hours,hAvg,nco,avg,kids,perAdult,adultsAvg,themes};
 }
 const stPct=v=>Math.round(v*100)+' %';
 const stSrc={auto:'fra oppropet',grupper:'hentet fra gruppene – sjekk',manuell:'ført inn for hånd',mangler:'mangler opprop',avlyst:'avlyst – telles ikke',idag:'i dag – fra oppropet'};
@@ -2061,8 +2082,8 @@ function renderStats(){
       <span class="label">Spillere per trening</span>${stChart(R)}</div>`;
     const P=R.pl.slice().sort(STP.sort==='navn'?(a,b)=>a.p.name.localeCompare(b.p.name,'nb'):STP.sort==='niva'?(a,b)=>a.lv-b.lv||a.pct-b.pct:(a,b)=>a.pct-b.pct||a.p.name.localeCompare(b.p.name,'nb'));
     h+=`<div class="panel"><div class="row spread"><h2>Per spiller</h2><div class="seg" id="stSort">${[['lav','Lavest først'],['navn','Navn'],['niva','Nivå']].map(([k,t])=>`<button data-v="${k}" aria-pressed="${STP.sort===k}">${t}</button>`).join('')}</div></div>
-      <div class="hint">Prosenten regnes av treningene siden spilleren ble lagt til i appen (for de som var med fra start: alle treningene). Prikkene er de siste ${Math.min(4,R.T.length)} treningene (eldst til venstre).</div>
-      <table style="border-collapse:collapse;font-size:14px;width:100%">${P.map(x=>`<tr style="border-top:1px solid var(--line)"><td style="padding:6px 4px">${esc(x.p.name)} <span class="hint">· ${x.lv}${x.p.since&&R.T.some(t=>t.d<x.p.since)?' · ny fra '+esc(dText(x.p.since,{day:'numeric',month:'short'})):''}</span></td><td style="white-space:nowrap">${x.k} av ${x.n}</td><td style="white-space:nowrap">${stBar(x.pct)} ${stPct(x.pct)}</td><td style="white-space:nowrap">${stDots(x.last4)}</td></tr>`).join('')}</table></div>`;
+      <div class="hint">Prosenten regnes av treningene siden spilleren ble lagt til i appen (for de som var med fra start: alle treningene). Prikkene er de siste ${Math.min(4,R.T.length)} treningene (eldst til venstre).${R.DD.length?' Med flere treninger i uken vises dagene hver for seg, og prosenten er fra dagen spilleren er mest på. Da ser ikke den som bare går én av dagene, ut som mye borte.':''}</div>
+      <table style="border-collapse:collapse;font-size:14px;width:100%">${P.map(x=>`<tr style="border-top:1px solid var(--line)"><td style="padding:6px 4px">${esc(x.p.name)} <span class="hint">· ${x.lv}${x.p.since&&R.T.some(t=>t.d<x.p.since)?' · ny fra '+esc(dText(x.p.since,{day:'numeric',month:'short'})):''}</span></td><td style="white-space:nowrap">${x.days.length?x.days.filter(d=>d.n).map(d=>`${DOWK[d.w]} ${d.k} av ${d.n}`).join('<br>'):`${x.k} av ${x.n}`}</td><td style="white-space:nowrap">${stBar(x.pct)} ${stPct(x.pct)}</td><td style="white-space:nowrap">${stDots(x.last4)}</td></tr>`).join('')}</table></div>`;
     if(R.co.length) h+=`<div class="panel"><h2>Trenere</h2><table style="border-collapse:collapse;font-size:14px;width:100%">${R.co.map(x=>`<tr style="border-top:1px solid var(--line)"><td style="padding:6px 4px">${esc(x.nm)}</td><td>${x.k} av ${R.T.length}</td><td style="text-align:right;white-space:nowrap">${stH(x.h)} t</td></tr>`).join('')}</table></div>`;
   }
   if(R.T.length) h+=stPrintPanel(R);
@@ -2607,8 +2628,8 @@ const perOpen=new Set();
 /* Øvelser i temaet appen kan velge automatisk (også de som deles mellom temaer, «also»), mot det som trengs: 5 per trening i uken (f114) */
 function perCheck(p){
   const t=periodTheme(p); if(t===null||t===undefined) return null; const T=THEMES[t], start=id=>(WHEEL.find(x=>x.id===id)||WHEEL0.find(x=>x.id===id)||{start:''}).start;
-  const ok=e=>exThemes(e).includes(T)&&!e.noAuto&&!(e.from&&p.start<start(e.from))&&!(e.rest||[]).includes(p.id);
-  const have=ALLEX().filter(e=>e.unit!=='bane'&&e.id!=='w40-oppvarming'&&ok(e)).length, per=Math.max(1,...periodDates(p).map(tracksAt)), need=5*per;
+  const ok=e=>exThemes(e).includes(T)&&!e.noAuto&&!(e.from&&p.start<start(e.from))&&(per>1||!(e.rest||[]).includes(p.id)), per=Math.max(1,...periodDates(p).map(tracksAt));
+  const have=ALLEX().filter(e=>e.unit!=='bane'&&e.id!=='w40-oppvarming'&&ok(e)).length, need=5*per;
   return have<need?{have,need,per,T}:null;
 }
 function renderPeriods(cur){
@@ -2769,12 +2790,14 @@ let PREV=null, PREVMIN=null;
 function when(){
   NX_ENV.calSync(); const nw=nextWed(); const th=p=>NX_ENV.periodTheme(p);
   /* v106 (f107): datoer med Variasjonstrening teller ikke i temaperioden */
-  const vrIx=(ds,d)=>{ const F=NX_ENV.wheelState().formats||{}, k=ds.filter(x=>F[x]!=='variasjon'), i=k.indexOf(d); return {i:i<0?k.filter(x=>x<d).length:i,n:k.length}; };
+  const vrIx=(ds,d)=>{ const F=NX_ENV.wheelState().formats||{}, k=ds.filter(x=>F[x]!=='variasjon'), i=k.indexOf(d), tr=NX_ENV.trackOf(d);
+    /* v108 (f123): tr = hvilken av ukens faste treninger, ti = nummeret blant treningene den dagen (styrer 60 min-formatet) */
+    return {i:i<0?k.filter(x=>x<d).length:i,n:k.length,tr,ti:k.filter(x=>x<d&&NX_ENV.trackOf(x)===tr).length}; };
   if(PREV) for(const p of WHEEL){const ds=periodDates(p);if(ds.indexOf(PREV)>-1)return Object.assign({date:PREV,p,t:th(p),preview:true},vrIx(ds,PREV));}
   for(const p of WHEEL){const ds=periodDates(p);if(ds.indexOf(nw)>-1)return Object.assign({date:nw,p,t:th(p)},vrIx(ds,nw));}
   const up=WHEEL.find(p=>periodDates(p)[0]>nw);
   if(up&&WHEEL[0]===up) return {date:nw,p:up,before:true,t:th(up)};
-  if(up) return {date:periodDates(up)[0],p:up,i:0,n:periodDates(up).length,t:th(up),afterPause:true};
+  if(up) { const d0=periodDates(up)[0]; return Object.assign({date:d0,p:up,t:th(up),afterPause:true},vrIx(periodDates(up),d0)); }
   return {date:nw,p:null,t:0};
 }
 
@@ -2802,17 +2825,21 @@ function plan(){ const P=planBase(); const fo=(NX_ENV.wheelState().formats||{})[
     /* Baner i spillet: automatisk (som vanlig) eller valgt (1–4) */
     P.vrAutoPit=P.pitches; if(P.vr.baner){ const k=P.vr.baner, n=P.sz.n, pb=Math.floor(n/k), pr=n%k; P.pitches=k; P.pitchSizes=Array.from({length:k},(_,i)=>pb+(i<pr?1:0)); } }
   return P; }
-function planBase(){
-  const w=when(), sz=sizing(), set=NX_ENV.settings();
+let AVOIDING=false;
+/* Øvelsene de andre faste treningene i uken bruker (f123), så trening nummer to får andre øvelser */
+function avoidFor(w){ if(!w.tr||AVOIDING) return new Set(); const out=new Set(); AVOIDING=true;
+  try{ for(let k=0;k<w.tr;k++){ const P=planBase(Object.assign({},w,{tr:k,noAvoid:k===0})); (P.felles?[P.felles.e1,P.felles.e2]:P.picksFull).forEach(e=>e&&out.add(e.id)); } } finally{ AVOIDING=false; } return out; }
+function planBase(w0){
+  const w=w0||when(), sz=sizing(), set=NX_ENV.settings();
   const VEN=NX_ENV.venue(w.date); useField(VEN.st);
   let balls=Number.isInteger(set.balls)?set.balls:DEF_BALLS;
   const gs=Math.max(...sz.sizes);
   const T=w.t===null||w.t===undefined?null:THEMES[w.t];
   /* Samme stasjoner hele perioden (barna lærer øvelsene og blir bedre på dem). Ny periode gir nye stasjoner. */
-  const key=w.p?w.p.id:w.date;
-  const seed=[...key].reduce((a,c)=>(a*31+c.charCodeAt(0))%9973,7);
+  const pid=w.p?w.p.id:w.date, key=pid+(w.tr?'~'+(w.tr+1):'');   /* v108 (f123): hver ukedag har egne valg i perioden */
+  const seed=[...pid].reduce((a,c)=>(a*31+c.charCodeAt(0))%9973,7);
   /* Baller: endres antallet midt i en periode, beholder perioden det gamle antallet (S.settings.fix[periode]). */
-  const fx=(set.fix&&set.fix[key])||{};
+  const fx=(set.fix&&set.fix[pid])||{};
   if(Object.prototype.hasOwnProperty.call(fx,'balls')) balls=Number.isInteger(fx.balls)?fx.balls:DEF_BALLS;
   /* Ekte mål: vi vet aldri på forhånd hvor mange som er ledige, så maks 2 per trening (Alexander 21. okt). */
   /* Gjelder fra Høst B – perioden som var i gang (Høst A), beholder stasjonene sine. */
@@ -2824,7 +2851,8 @@ function planBase(){
   const stAll=ALL().filter(e=>isStation(e)&&!e.noAuto), st=stAll.filter(e=>!late(e));  /* noAuto: kan velges manuelt, men ikke automatisk */
   const t0=T?st.filter(e=>e.theme===T):[], t1=T?st.filter(e=>e.theme!==T&&themesOf(e).includes(T)):[];
   const t2=st.filter(e=>!t0.includes(e)&&!t1.includes(e));
-  const order=rot(t0,seed).concat(rot(t1,seed),rot(t2,seed*3),stAll.filter(late));
+  let order=rot(t0,seed).concat(rot(t1,seed),rot(t2,seed*3),stAll.filter(late));
+  if(w.tr){ const av=avoidFor(w), resting=e=>!!(e.rest&&w.p&&e.rest.includes(w.p.id)&&!(e.from&&w.p.start<PST(e.from))), th=order.filter(e=>T&&themesOf(e).includes(T)&&(!late(e)||resting(e)));   /* øvelser som hviler i perioden, brukes før noe gjentas */ order=th.filter(e=>!av.has(e.id)).concat(th.filter(e=>av.has(e.id)),order.filter(e=>!th.includes(e))); }
   const ov=(NX_ENV.wheelState().sessions||{})[key]||[];
   /* Først de automatiske stasjonene (uten overstyring), så byttes bare de stasjonene du har valgt selv.
      Da blir de andre stasjonene stående der de var. */
@@ -2865,7 +2893,7 @@ function planBase(){
   const total=PREV&&PREVMIN?PREVMIN:NX_ENV.minFor(w.date);
   /* v97 (Alexander 9. nov): 75 min = «Stasjoner, så spill» hele perioden (halv bane til spillet).
      60 min: trening 1–2 «Spill på stasjonene», fra trening 3 «Felles øvelser». */
-  const autoFmt=total===75?'kort':(w.i===undefined||w.i<2)?'stspill':'felles';
+  const autoFmt=total===75?'kort':(w.ti===undefined||w.ti<2)?'stspill':'felles';
   const fmtAuto=!['stspill','kort','felles'].includes(fmtOv);
   const testMode=!!mode;
   if(!mode) mode=fmtAuto?autoFmt:fmtOv;
@@ -3797,7 +3825,7 @@ function render(){
       who=P.felles?'Alle feltene':(ns.length===1?'Stasjon '+ns[0]:'Stasjon '+ns.slice(0,-1).join(', ')+' og '+ns[ns.length-1]);
     return `<div class="note"><b>Feltene blir for små på ${esc(fieldLabel(f))}.</b> ${who} blir under halvparten av anbefalt størrelse (det minste: ${Math.round(worst.f.w)} × ${Math.round(worst.f.h)} m i stedet for ${worst.r[0]} × ${worst.r[1]} m). Øvelsene fungerer dårlig så trangt. ${tip}.</div>`; })();
   /* Felles øvelser: den sterkeste gruppa (lavest nivåsnitt) bruker «Vanskeligere», den svakeste «Enklere». */
-  const variant=(()=>{ const G=NX_ENV.groups(); if(!P.felles||!G||G.length<3) return [];
+  const variant=(()=>{ const G=NX_ENV.groups(); if(!P.felles||!G||G.length<3||NX_ENV.mixed()) return [];
     const gl=glFn(), avg=G.map(g=>{const l=g.map(gl);return l.length?l.reduce((a,b)=>a+b,0)/l.length:2;});
     const lo=Math.min(...avg), hi=Math.max(...avg); if(hi-lo<0.25) return [];
     return avg.map(a=>a===lo?'Vanskeligere':a===hi?'Enklere':''); })();
@@ -4589,6 +4617,7 @@ function venueFor(date){
   return {st:mk('st'),sp:mk('sp')};
 }
 const NX_ENV={
+  mixed:()=>!!(lockOn()||{}).mix,
   calNote:d=>calNoteHtml(d), startTime:d=>startTimeFor(d), calSync:()=>calSync(), trackOf:d=>trackOf(d), minFor:d=>stMin(d),
   VENUES,PARTS,venue:venueFor,mfmt,
   setVenue:(k,v,date)=>{ if(!CANS) return; if(!S.venue||S.venue.day!==date) S.venue={day:date}; S.venue[k]=v; save(); render(); },
@@ -4609,7 +4638,7 @@ const NX_ENV={
   /* Fast stasjon per trener i perioden: {periode: {trener: stasjon}}. Bare den gjeldende perioden lagres. */
   coachHomes:()=>S.coachHomes||{},
   get canSess(){ return CANS; },
-  setCoachHomes:(key,map)=>{ if(!CANS) return; S.coachHomes={[key]:map}; save(); },
+  setCoachHomes:(key,map)=>{ if(!CANS) return; const b=String(key).split('~')[0], keep={}; Object.entries(S.coachHomes||{}).forEach(([k,v])=>{ if(k.split('~')[0]===b) keep[k]=v; }); keep[key]=map; S.coachHomes=keep; save(); },
   toggleCoach:n=>{ if(!CANS) return; S.coachPresent=S.coachPresent||{}; if(S.coachPresent[n]) delete S.coachPresent[n]; else S.coachPresent[n]=true; save(); render(); },
   setMinutes:(m,d)=>{ calSync(); const f=slotOf(d||''); if(f&&f.min&&S.wheel&&Array.isArray(S.wheel.fixed)) f.min=m; else S.settings.minutes=m; save(); render(); },
   override:(d,i,id,N)=>{ if(!S.wheel||typeof S.wheel!=='object') S.wheel={themes:{}}; if(!S.wheel.sessions) S.wheel.sessions={};
