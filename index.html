@@ -1396,10 +1396,10 @@ function playerList(g,ctx){
   const ul=document.createElement('ul');
   g.map(byId).sort((a,b)=>(CAN&&ctx==='t'?a.level-b.level:0)||a.name.localeCompare(b.name,'nb')).forEach(p=>{
     const li=document.createElement('li');const b=document.createElement('button');b.type='button';
-    const away=ctx==='g'&&!S.present[p.id];
+    const away=ctx==='g'?!S.present[p.id]:!S.teams.present[p.id];
     b.className=(sel===p.id&&selCtx===ctx?'selected ':'')+(away?'absent':'');
     const fr=ctx==='g'&&!away&&effFrom[p.id]!==undefined?'<span class="away">flyttet i dag</span>':'';
-    b.innerHTML=!CAN?`<span class="pn">${esc(p.name)}</span>${away?'<span class="away">borte</span>':fr}`:ctx==='g'?`<span>${dot(p.level)}<span class="pn">${esc(p.name)}</span></span>${away?'<span class="away">borte</span>':fr}`:`<span>${dot(p.level)}${esc(p.name)}</span><span class="lv">Nivå ${fmt(p.level)}</span>`;
+    b.innerHTML=!CAN?`<span class="pn">${esc(p.name)}</span>${away?'<span class="away">borte</span>':fr}`:ctx==='g'?`<span>${dot(p.level)}<span class="pn">${esc(p.name)}</span></span>${away?'<span class="away">borte</span>':fr}`:`<span>${dot(p.level)}<span class="pn">${esc(p.name)}</span></span>${away?'<span class="away">borte</span>':`<span class="lv">Nivå ${fmt(p.level)}</span>`}`;
     b.disabled=!(ctx==='g'?CANS:CAN);
     b.onclick=()=>{
       if(ctx!=='g'){ pick(p.id,ctx); return; }
@@ -1646,7 +1646,8 @@ function teamBib(name){
 }
 function cleanTeams(){
   const T=S.teams; if(!T||!T.current) return;
-  T.current=T.current.map(g=>g.filter(id=>byId(id)&&T.present[id]));
+  /* v108 (f111): bare slettede spillere tas ut. Den som ikke kan spille, blir stående på laget sitt og vises som «borte». */
+  T.current=T.current.map(g=>g.filter(id=>byId(id)));
 }
 /* Importerte lagoppsett (f.eks. fra seriespillet) teller mye mer enn vanlige oppsett, så appen unngår å sette
    de samme spillerne sammen igjen. De teller så lenge de ligger i «Lagrede lagoppsett». */
@@ -1733,14 +1734,15 @@ function renderTeams(){
     T.current.forEach((g,gi)=>{
       const name=(T.currentNames||[])[gi]||('Lag '+(gi+1)); const bib=teamBib(name);
       const words=name.trim().split(/\s+/); const short=words.pop(); const pre=words.join(' ');
-      const lv=g.map(id=>byId(id).level); const mean=lv.length?lv.reduce((a,b)=>a+b,0)/lv.length:0;
+      const can=g.filter(id=>T.present[id]), gone=g.length-can.length;   /* v108 (f111) */
+      const lv=can.map(id=>byId(id).level); const mean=lv.length?lv.reduce((a,b)=>a+b,0)/lv.length:0;
       const cs=coachesFor(name);
       const card=document.createElement('div');card.className='grp';
       card.innerHTML=`<div class="bib" style="background:${bib.c};color:${bib.t}"><span class="nm">${esc(short)}</span><span class="st">${esc(pre)}</span></div>`+
         `<div class="coach">${cs.length?'Trener: '+cs.map(esc).join(', '):'Ingen trener valgt'}</div>`;
       card.appendChild(playerList(g,'t'));
       const foot=document.createElement('div');foot.className='foot';
-      foot.innerHTML=`<span>${g.length} spillere${CAN?' · snittnivå '+mean.toFixed(1).replace('.',','):''}</span>`;
+      foot.innerHTML=`<span>${can.length} spillere${gone?` · ${gone} borte`:''}${CAN&&can.length?' · snittnivå '+mean.toFixed(1).replace('.',','):''}</span>`;
       moveBtn(foot,g,gi,'t');
       if(!(sel&&selCtx==='t')){const cb=document.createElement('button');cb.type='button';cb.className='btn small';cb.textContent='Kopier';cb.setAttribute('aria-label','Kopier '+name);cb.onclick=()=>copyText(oneTeamText(gi),`${name} er kopiert, ett navn per linje.`);foot.appendChild(cb);}
       card.appendChild(foot);box.appendChild(card);
@@ -4469,7 +4471,7 @@ function teamText(){
   const T=S.teams; const d=new Date().toLocaleDateString('nb-NO',{weekday:'long',day:'numeric',month:'numeric'});
   let t=`${T.label||'Lagoppsett'} (${d})\n`;
   T.current.forEach((g,i)=>{const nm=T.currentNames[i];const cs=coachesFor(nm);
-    t+=`\n${nm}${cs.length?' – trener: '+cs.join(', '):''}\n`+g.map(byId).sort((a,b)=>a.name.localeCompare(b.name,'nb')).map(p=>p.name).join(', ')+'\n';});
+    t+=`\n${nm}${cs.length?' – trener: '+cs.join(', '):''}\n`+g.filter(id=>T.present[id]).map(byId).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'nb')).map(p=>p.name).join(', ')+'\n';});
   return t;
 }
 function copyText(t,okMsg){
@@ -4479,7 +4481,7 @@ function copyText(t,okMsg){
 }
 function oneTeamText(gi){
   const T=S.teams, nm=T.currentNames[gi], cs=coachesFor(nm);
-  return `${nm}\n${cs.length?'Trener: '+cs.join(', ')+'\n':''}\n`+T.current[gi].map(byId).sort((a,b)=>a.name.localeCompare(b.name,'nb')).map(p=>p.name).join('\n');
+  return `${nm}\n${cs.length?'Trener: '+cs.join(', ')+'\n':''}\n`+T.current[gi].filter(id=>T.present[id]).map(byId).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'nb')).map(p=>p.name).join('\n');
 }
 $('tCopyBtn').onclick=()=>{
   if(!S.teams.current){flash('Lag lagene først.','note');return;}
