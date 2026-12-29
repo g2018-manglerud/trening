@@ -1115,16 +1115,17 @@ function renderAvail(box,map,after,ED){
 let gMode='att', actId=null;
 function openAct(id){ actId=id; $('pActName').textContent=byId(id).name; $('pAct').classList.remove('hidden'); $('pActAway').focus(); }
 function closeAct(){ actId=null; $('pAct').classList.add('hidden'); }
-/* Oppmøtet gjelder neste trening (onsdag, fra 5. nov 2026 torsdag). Det som hukes av mellom treningene, blir stående til da.
+/* Oppmøtet gjelder neste trening (se kalenderen). Det som hukes av mellom treningene, blir stående til da.
    Dagen etter treningen regnes alle spillerne som til stede igjen, og trenerne nullstilles.
    presentDay = datoen for treningen oppmøtet gjelder. */
-function lastWedBefore(td){ const d=new Date(td+'T12:00:00'); for(let i=0;i<8;i++){ d.setDate(d.getDate()-1); if(d.getDay()===dowFor(ymd(d))) return ymd(d); } return ymd(d); }
-const isWedStr=s=>new Date(String(s).slice(0,10)+'T12:00:00').getDay()===dowFor(s);
+function lastWedBefore(td){ calSync(); let s=td; for(let i=0;i<400;i++){ s=addD(s,-1); if(trainRaw(s)) return s; } return addD(td,-7); }
+const isWedStr=s=>{ calSync(); return trainRaw(String(s).slice(0,10)); };
 function dailyReset(){
   if(MODE==='loading'||(MODE==='shared'&&!SESS_OK)||!CANS||!S.groups) return;
   const td=todayStr(), nw=nextWed();
   /* Rydder bort automatiske historikk-oppføringer fra dager uten trening (fra den gamle dag-for-dag-nullstillingen). */
-  if(Array.isArray(S.history)&&S.history.some(h=>h.auto&&!isWedStr(h.date))){ S.history=S.history.filter(h=>!h.auto||isWedStr(h.date)); if(S.presentDay===nw) save(); }
+  const stray=h=>h.auto&&!isWedStr(h.date)&&!(S.stats||[]).some(x=>x.d===String(h.date).slice(0,10));
+  if(Array.isArray(S.history)&&S.history.some(stray)){ S.history=S.history.filter(h=>!stray(h)); if(S.presentDay===nw) save(); }
   if(S.presentDay===nw) return;
   /* Har det vært en trening siden oppmøtet ble satt? (Eldre data kan ha en vilkårlig dato.) */
   const passed=!S.presentDay||S.presentDay<=lastWedBefore(td);
@@ -1878,6 +1879,7 @@ function renderVenueSettings(){
     if(x.dataset.dp) n[k].place=x.value; else n[k].part=x.value; S.settings.venueDefault=n; save(); render(); });
 }
 function render(){
+  calSync();
   if(MODE==='shared') CANS=CAN||leadIsMe();
   renderLead();
   ensureTeams();
@@ -1904,7 +1906,7 @@ function render(){
    Dagens trening vises foreløpig («i dag») så snart oppropet er ferdig, før den lagres. */
 let STP={sort:'lav',edit:null,del:null};
 /* v102: treningens lengde (60/75, valgt i «Dagens økt») og trenertimer = lengden + 15 min oppmøte/rigg. */
-function stMin(){ return Number((S.settings||{}).minutes)===75?75:60; }
+function stMin(d){ calSync(); const f=slotOf(d||S.presentDay||todayStr()), m=Number((f&&f.min)||(S.settings||{}).minutes); return m===75?75:60; }
 const ST_PREP=15, stLen=t=>(t.m===60||t.m===75)?t.m:stMin(), stH=h=>(Math.round(h*10)/10).toLocaleString('nb-NO');
 const ST_LVC=['#1F6B46','#55A077','#A9D2B7','#DCEBE0'];
 const stLv=l=>Math.max(1,Math.floor(Number(l)||1));
@@ -2192,7 +2194,7 @@ const TFOCUS=['«Rop på ballen», se fremover, før ballen inn i ledig rom.',
   'Kom deg mellom ball og mål, blokker med kroppen, jakt returer.'];
 const TCOL=['#4F7FA8','#D9822B','#2E9E5B','#5B5F8F'];
 /* Periodene fra planen «Årshjul G2018 – temaperioder». Tema: 0 fremover, 1 score mål, 2 vinne ball, 3 hindre mål. */
-const WHEEL=[
+const WHEEL0=[
   {id:'h26a',name:'Høst A',year:2026,w:[41,45],t:0},
   {id:'h26b',name:'Høst B',year:2026,w:[46,51],t:1},
   {id:'p27-1',name:'Periode 1',year:2027,w:[1,6],t:0,pauseBefore:'Juleferie'},
@@ -2205,20 +2207,51 @@ const WHEEL=[
   {id:'p27-7',name:'Periode 7',year:2027,w:[43,46],t:1},
   {id:'p27-8',name:'Periode 8',year:2027,w:[47,50],t:3}];
 const pad2=n=>String(n).padStart(2,'0');
-/* Onsdag i en ISO-uke, som 'ÅÅÅÅ-MM-DD'. */
-/* Treningsdag: onsdag, fra 5. nov 2026 torsdag (hallen, 16.30–17.30). */
-const DAY_FROM=[['2026-11-02',4]];
-const dowFor=s=>{ let d=3; for(const [f,w] of DAY_FROM) if(String(s).slice(0,10)>=f) d=w; return d; };
+/* ---------- Kalender (v108, f119–f122) ----------
+   S.wheel.fixed   = faste treninger [{id,dow 1–7,time,min,place,from,to,k}]. Uten verdi: SLOT0 (onsdag, fra 2. nov 2026 torsdag 16.15).
+   S.wheel.cal     = endringer i rekkefølge [{id,g,k:'avlys'|'flytt'|'ekstra'|'tid',d,to,time}]. Angre = ta bort linjen.
+   S.wheel.periods = periodene [{id,name,start,end,t,pauseBefore}]. Uten verdi: WHEEL0 (planen under).
+   WHEEL fylles av calSync(), så resten av appen kan bruke den som før. */
 const ymd=d=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
-function isoWed(y,w){ const j4=new Date(Date.UTC(y,0,4)); const dow=(j4.getUTCDay()+6)%7; const mon=new Date(Date.UTC(y,0,4-dow+(w-1)*7));
-  const k=dowFor(mon.toISOString().slice(0,10)); const d=new Date(Date.UTC(y,0,4-dow+(w-1)*7+(k-1))); return d.toISOString().slice(0,10); }
+const addD=(s,n)=>{ const d=new Date(s+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
+const dowOf=s=>new Date(s+'T12:00:00Z').getUTCDay()||7;
+const isoMon=(y,w)=>addD(y+'-01-04',1-dowOf(y+'-01-04')+(w-1)*7);
+const DOWN=['','mandag','tirsdag','onsdag','torsdag','fredag','lørdag','søndag'];
+const SLOT0=[{id:'f0',dow:3,from:'',to:'2026-11-01'},{id:'f1',dow:4,time:'16:15',from:'2026-11-02',to:''}];
+WHEEL0.forEach(p=>{ p.start=isoMon(p.year,p.w[0]); p.end=addD(isoMon(p.year,p.w[1]),6); });
+const WHEEL=[];
+let CALSIG=null, CALM={}, PDC=new Map();
+const slots=()=>{ const f=S.wheel&&S.wheel.fixed; return Array.isArray(f)&&f.length?f:SLOT0; };
+const slotLive=(f,s)=>(!f.from||s>=f.from)&&(!f.to||s<=f.to);
+const slotOn=s=>slots().find(f=>f.dow===dowOf(s)&&slotLive(f,s))||null;
+const trainRaw=s=>{ const m=CALM[s]; return m&&m.off?false:!!(m&&m.add)||!!slotOn(s); };
+function calSync(){
+  const w=S.wheel||{}, sig=JSON.stringify([w.fixed||0,w.cal||0,w.periods||0]); if(sig===CALSIG) return; CALSIG=sig; PDC=new Map(); CALM={};
+  (Array.isArray(w.cal)?w.cal:[]).forEach(c=>{
+    if(c.k==='ekstra'){ if(!trainRaw(c.d)) CALM[c.d]={add:1,extra:1,time:c.time}; return; }
+    if(!trainRaw(c.d)) return;
+    if(c.k==='avlys') CALM[c.d]={off:1};
+    else if(c.k==='tid') CALM[c.d]=Object.assign({},CALM[c.d]||{},{time:c.time});
+    else if(c.k==='flytt'&&!trainRaw(c.to)){ const o=CALM[c.d]||{}; CALM[c.to]={add:1,from:o.from||c.d,time:c.time||null}; CALM[c.d]={off:1,to:c.to}; } });
+  WHEEL.splice(0,WHEEL.length,...(Array.isArray(w.periods)&&w.periods.length?w.periods:WHEEL0).map(p=>Object.assign({},p)));
+}
+/* Den faste treningen en dato hører til (også når den er flyttet) */
+const slotOf=s=>{ const m=CALM[s]; return slotOn((m&&m.from)||s); };
+/* Flere faste treninger i uken: 0 = den første, 1 = nummer to … (f123) */
+function trackOf(s){ calSync(); const m=CALM[s], o=(m&&m.from)||s, f=slotOn(o); return f?slots().filter(x=>slotLive(x,o)&&(x.k||0)<(f.k||0)).length:0; }
+const tracksAt=s=>Math.max(1,slots().filter(x=>slotLive(x,s)).length);
+function startTimeFor(s){ calSync(); s=String(s).slice(0,10); const m=CALM[s]||{}, f=slotOf(s)||slots().find(x=>slotLive(x,s)); return m.time||(f&&f.time)||null; }
+const kl=t=>t?'kl. '+String(t).replace(':','.'):'';
 function todayStr(){ const d=new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
-function nextWed(){ const d=new Date(); for(let i=0;i<8;i++){ const s=ymd(d); if(d.getDay()===dowFor(s)) return s; d.setDate(d.getDate()+1); } return ymd(d); }   /* neste treningsdag */
+/* Neste treningsdag (i dag teller) */
+function nextWed(){ calSync(); let s=todayStr(); for(let i=0;i<400;i++){ if(trainRaw(s)) return s; s=addD(s,1); } return addD(todayStr(),7); }
 const dText=(s,o)=>new Date(s+'T12:00:00').toLocaleDateString('nb-NO',o||{day:'numeric',month:'short'});
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 const periodTheme=p=>{ const o=S.wheel&&S.wheel.themes&&S.wheel.themes[p.id]; return p.t===null?null:(Number.isInteger(o)?o:p.t); };
-const periodDates=p=>{ const a=[]; for(let w=p.w[0];w<=p.w[1];w++) a.push(isoWed(p.year,w)); return a; };
+const periodDates=p=>{ calSync(); const k=p.start+p.end; let a=PDC.get(k); if(!a){ a=[]; for(let s=p.start;s<=p.end;s=addD(s,1)) if(trainRaw(s)) a.push(s); PDC.set(k,a); } return a.slice(); };
+const weeksTxt=p=>{ const a=wkOf(p.start).w, b=wkOf(p.end).w; return a===b?'Uke '+a:`Uke ${a}–${b}`; };
 function wheelNow(){
+  calSync();
   const nw=nextWed(), today=todayStr();
   for(const p of WHEEL){ const ds=periodDates(p); const i=ds.indexOf(nw); if(i>-1) return {kind:'in',p,date:nw,i,n:ds.length,isToday:nw===today}; }
   const up=WHEEL.find(p=>periodDates(p)[0]>nw);
@@ -2367,7 +2400,7 @@ function renderWheel(){
   if(now.kind==='in'){
     const t=periodTheme(now.p);
     const when=now.isToday?'I dag':'Neste trening';
-    h+=`<div class="label">${when}</div><div class="wh-date">${esc(cap(dText(now.date,{weekday:'long',day:'numeric',month:'long'})))} · uke ${now.p.w[0]+now.i}</div>`;
+    h+=`<div class="label">${when}</div><div class="wh-date">${esc(cap(dText(now.date,{weekday:'long',day:'numeric',month:'long'})))} · uke ${wkOf(now.date).w}</div>`;
     if(t===null) h+=`<div class="wh-theme"><span class="wh-sw" style="background:var(--muted)"></span>Sommeravslutning – mye spill og moro</div>`;
     else h+=`<div class="wh-theme"><span class="wh-sw" style="background:${TCOL[t]}"></span>${esc(TFULL[t])}</div><div>Trening ${now.i+1} av ${now.n} i perioden «${esc(now.p.name)}».</div><div class="hint"><b>Fokus å si til barna:</b> ${esc(TFOCUS[t])}</div>`;
   } else if(now.kind==='before'||now.kind==='pause'){
@@ -2378,7 +2411,7 @@ function renderWheel(){
   } else h+=`<div class="label">Årshjulet</div><div class="wh-date">Planen går til desember 2027</div>`;
   // stripe over alle perioder
   const cur=now.p?now.p.id:null;
-  h+=`<div class="wh-strip" aria-hidden="true">${WHEEL.map(p=>{const t=periodTheme(p);const n=p.w[1]-p.w[0]+1;return `<span class="${p.id===cur?'on':''}" style="flex:${n} 1 0;background:${t===null?'var(--line)':TCOL[t]}" title="${esc(p.name)}"></span>`;}).join('')}</div>`;
+  h+=`<div class="wh-strip" aria-hidden="true">${WHEEL.map(p=>{const t=periodTheme(p);const n=Math.max(1,Math.round((new Date(p.end)-new Date(p.start))/6048e5));return `<span class="${p.id===cur?'on':''}" style="flex:${n} 1 0;background:${t===null?'var(--line)':TCOL[t]}" title="${esc(p.name)}"></span>`;}).join('')}</div>`;
   h+=`<div class="wh-strip-lbl"><span>Høst 2026</span><span>Vår 2027</span><span>Høst 2027</span></div>`;
   h+=`<div class="wh-legend">${TFULL.map((n,i)=>`<span><span class="wh-sw" style="background:${TCOL[i]}"></span>${esc(THEMES[i])}</span>`).join('')}</div>`;
   /* v105 (f102): påminnelse om ny lagkode ved sesongstart (uke 51–4 før vårsesongen, uke 32–37 før høstsesongen) */
@@ -2433,7 +2466,7 @@ function renderWheel(){
     const ds=periodDates(p), t=periodTheme(p), past=ds[ds.length-1]<nw, on=cur===p.id;
     const row=document.createElement('div');row.className='wh-row'+(past?' past':'')+(on?' on':'');
     const info=`<div class="wh-pinfo"><div><span class="wh-sw" style="background:${t===null?'var(--muted)':TCOL[t]}"></span><b>${esc(p.name)}</b>${on?' <span class="badge">nå</span>':''}${past?' <span class="hint">ferdig</span>':''}</div>
-      <div class="hint">Uke ${p.w[0]===p.w[1]?p.w[0]:p.w[0]+'–'+p.w[1]} · ${esc(dText(ds[0]))}${ds.length>1?' – '+esc(dText(ds[ds.length-1])):''} ${p.year} · ${ds.length} ${ds.length===1?'trening':'treninger'}</div></div>`;
+      <div class="hint">${weeksTxt(p)} · ${esc(dText(ds[0]))}${ds.length>1?' – '+esc(dText(ds[ds.length-1])):''} ${p.start.slice(0,4)} · ${ds.length} ${ds.length===1?'trening':'treninger'}</div></div>`;
     row.innerHTML=info;
     if(p.t===null){const s=document.createElement('div');s.className='hint';s.textContent='Mye spill';row.appendChild(s);}
     else{
@@ -2496,7 +2529,7 @@ const dTxt=(s,o)=>new Date(s+'T12:00:00').toLocaleDateString('nb-NO',o);
 /* Forhåndsvisning (Årshjul → «Planlegg»): PREV er datoen for treningen som vises i stedet for neste trening. */
 let PREV=null, PREVMIN=null;
 function when(){
-  const nw=nextWed(); const th=p=>NX_ENV.periodTheme(p);
+  NX_ENV.calSync(); const nw=nextWed(); const th=p=>NX_ENV.periodTheme(p);
   /* v106 (f107): datoer med Variasjonstrening teller ikke i temaperioden */
   const vrIx=(ds,d)=>{ const F=NX_ENV.wheelState().formats||{}, k=ds.filter(x=>F[x]!=='variasjon'), i=k.indexOf(d); return {i:i<0?k.filter(x=>x<d).length:i,n:k.length}; };
   if(PREV) for(const p of WHEEL){const ds=periodDates(p);if(ds.indexOf(PREV)>-1)return Object.assign({date:PREV,p,t:th(p),preview:true},vrIx(ds,PREV));}
@@ -2545,10 +2578,10 @@ function planBase(){
   if(Object.prototype.hasOwnProperty.call(fx,'balls')) balls=Number.isInteger(fx.balls)?fx.balls:DEF_BALLS;
   /* Ekte mål: vi vet aldri på forhånd hvor mange som er ledige, så maks 2 per trening (Alexander 21. okt). */
   /* Gjelder fra Høst B – perioden som var i gang (Høst A), beholder stasjonene sine. */
-  const goals=(w.p&&WHEEL.findIndex(p=>p.id===w.p.id)>-1&&WHEEL.findIndex(p=>p.id===w.p.id)<WHEEL.findIndex(p=>p.id==='h26b'))?99:2;
+  const goals=(w.p&&w.p.start<'2026-11-09')?99:2;
   /* Øvelser som kommer til midt i en periode (e.from = første periode de velges automatisk i), legges sist i køen
      i periodene før, så stasjonene i en periode som er i gang, ikke endrer seg. De kan fortsatt velges manuelt. */
-  const PI=id=>WHEEL.findIndex(p=>p.id===id), late=e=>!!((e.from&&w.p&&PI(w.p.id)>-1&&PI(w.p.id)<PI(e.from))||(e.rest&&w.p&&e.rest.includes(w.p.id)));
+  const PST=id=>(WHEEL.find(p=>p.id===id)||WHEEL0.find(p=>p.id===id)||{start:''}).start, late=e=>!!((e.from&&w.p&&w.p.start<PST(e.from))||(e.rest&&w.p&&e.rest.includes(w.p.id)));
   /* e.rest (v104) = perioder der øvelsen hviler: legges sist i køen, men kan fortsatt velges manuelt (gjentakende tema: bytt ut 1–2 øvelser) */
   const stAll=ALL().filter(e=>isStation(e)&&!e.noAuto), st=stAll.filter(e=>!late(e));  /* noAuto: kan velges manuelt, men ikke automatisk */
   const t0=T?st.filter(e=>e.theme===T):[], t1=T?st.filter(e=>e.theme!==T&&themesOf(e).includes(T)):[];
@@ -2591,7 +2624,7 @@ function planBase(){
      så stasjonene blir kortere og det blir spill til slutt («Stasjoner, så spill»). Kan overstyres per trening. */
   let mode=NX_ENV.modeTest&&['fire','lange','stasjon'].includes(set.gameMode)?set.gameMode:null;
   const fmtOv=(NX_ENV.wheelState().formats||{})[w.date];
-  const total=PREV&&PREVMIN?PREVMIN:(Number(set.minutes)===75?75:60);
+  const total=PREV&&PREVMIN?PREVMIN:NX_ENV.minFor(w.date);
   /* v97 (Alexander 9. nov): 75 min = «Stasjoner, så spill» hele perioden (halv bane til spillet).
      60 min: trening 1–2 «Spill på stasjonene», fra trening 3 «Felles øvelser». */
   const autoFmt=total===75?'kort':(w.i===undefined||w.i<2)?'stspill':'felles';
@@ -2612,7 +2645,7 @@ function planBase(){
     const fellesManual=!!(f1&&f2&&f1!==f2&&fam(f1)===fam(f2));
     if(fellesManual) pair=[f1,f2];
     else { /* Fra Høst B: helst et par med én «Sjef over ballen» og én annen øvelse (perioder som har startet, beholder valget sitt). */
-      const sjefFirst=w.p&&WHEEL.findIndex(p=>p.id===w.p.id)>=WHEEL.findIndex(p=>p.id==='h26b');
+      const sjefFirst=w.p&&w.p.start>='2026-11-09';
       if(sjefFirst) for(const a of cand.filter(e=>e.cat==='Sjef over ballen')){ const b=cand.find(x=>x!==a&&x.cat!=='Sjef over ballen'&&fam(x)===fam(a)); if(b){pair=[a,b];break;} }
       if(!pair) for(const a of cand){ const b=cand.find(x=>x!==a&&fam(x)===fam(a)); if(b){pair=[a,b];break;} } }
     if(!pair) mode='kort';
@@ -3578,7 +3611,7 @@ function render(){
   { const Pv=plan(); document.querySelectorAll('#sessPanel [data-vp]').forEach(x=>x.onchange=()=>{ const k=x.dataset.vp, f=k==='st'?Pv.fieldSt:Pv.fieldSp; NX_ENV.setVenue(k,{place:x.value,part:f.part},Pv.w.date); });
     document.querySelectorAll('#sessPanel [data-vk]').forEach(b=>b.onclick=()=>{ const k=b.dataset.vk, f=k==='st'?Pv.fieldSt:Pv.fieldSp; NX_ENV.setVenue(k,{place:f.place,part:b.dataset.v},Pv.w.date); }); }
   document.querySelectorAll('#sessCards .nx-tcall').forEach(b=>b.onclick=()=>NX_ENV.openCall('l'));
-  document.querySelectorAll('#nxMin button').forEach(b=>b.onclick=()=>{ if(PREV){ PREVMIN=Number(b.dataset.m); NX_ENV.rerender(); return; } NX_ENV.setMinutes(Number(b.dataset.m));});
+  document.querySelectorAll('#nxMin button').forEach(b=>b.onclick=()=>{ if(PREV){ PREVMIN=Number(b.dataset.m); NX_ENV.rerender(); return; } NX_ENV.setMinutes(Number(b.dataset.m),P.w.date);});
   document.querySelectorAll('#sessPanel [data-pd]').forEach(b=>b.onclick=()=>{PREV=b.dataset.pd; fView=0; NX_ENV.rerender();});
   if($('nxPrevX')) $('nxPrevX').onclick=()=>{PREV=null; PREVMIN=null; fView=0; NX_ENV.rerender();};
   document.querySelectorAll('#nxMode button').forEach(b=>b.onclick=()=>{NX_ENV.setGameMode(b.dataset.v);});
@@ -3797,7 +3830,7 @@ function renderVaria(P,head){
   if($('vrCallBtn')) $('vrCallBtn').onclick=()=>NX_ENV.openCall('i');
   document.querySelectorAll('#sessCards .nx-tcall').forEach(b=>b.onclick=()=>NX_ENV.openCall('l'));
   document.querySelectorAll('#nxFmt button').forEach(b=>b.onclick=()=>{NX_ENV.setFormat(P.w.date,b.dataset.v);});
-  document.querySelectorAll('#nxMin button').forEach(b=>b.onclick=()=>{ if(PREV){ PREVMIN=Number(b.dataset.m); NX_ENV.rerender(); return; } NX_ENV.setMinutes(Number(b.dataset.m));});
+  document.querySelectorAll('#nxMin button').forEach(b=>b.onclick=()=>{ if(PREV){ PREVMIN=Number(b.dataset.m); NX_ENV.rerender(); return; } NX_ENV.setMinutes(Number(b.dataset.m),P.w.date);});
   document.querySelectorAll('#sessPanel [data-pd]').forEach(b=>b.onclick=()=>{PREV=b.dataset.pd; fView=0; NX_ENV.rerender();});
   if($('nxPrevX')) $('nxPrevX').onclick=()=>{PREV=null; PREVMIN=null; fView=0; NX_ENV.rerender();};
   document.querySelectorAll('#sessPanel [data-vp]').forEach(x=>x.onchange=()=>{ const k=x.dataset.vp, f=k==='st'?P.fieldSt:P.fieldSp; NX_ENV.setVenue(k,{place:x.value,part:f.part},P.w.date); });
@@ -4197,7 +4230,7 @@ function renderIntern(P,head){
         NX_ENV.setInternCfg(w.date,c=>{ c.sitPos=Math.round(Math.max(0,Math.min(1,nv))*100)/100; },true); };
       g.addEventListener('pointerup',end); g.addEventListener('pointercancel',end); } }
   document.querySelectorAll('#nxFmt button').forEach(b=>b.onclick=()=>{NX_ENV.setFormat(P.w.date,b.dataset.v);});
-  document.querySelectorAll('#nxMin button').forEach(b=>b.onclick=()=>{ if(PREV){ PREVMIN=Number(b.dataset.m); NX_ENV.rerender(); return; } NX_ENV.setMinutes(Number(b.dataset.m));});
+  document.querySelectorAll('#nxMin button').forEach(b=>b.onclick=()=>{ if(PREV){ PREVMIN=Number(b.dataset.m); NX_ENV.rerender(); return; } NX_ENV.setMinutes(Number(b.dataset.m),P.w.date);});
   { document.querySelectorAll('#sessPanel [data-vp]').forEach(x=>x.onchange=()=>{ const k=x.dataset.vp, f=k==='st'?P.fieldSt:P.fieldSp; NX_ENV.setVenue(k,{place:x.value,part:f.part},P.w.date); });
     document.querySelectorAll('#sessPanel [data-vk]').forEach(b=>b.onclick=()=>{ const k=b.dataset.vk, f=k==='st'?P.fieldSt:P.fieldSp; NX_ENV.setVenue(k,{place:f.place,part:b.dataset.v},P.w.date); }); }
   if(manual){
@@ -4213,8 +4246,6 @@ function renderIntern(P,head){
 }
 
 /* ---------- Klokka (v97) ---------- */
-const TIME_FROM=[['2026-11-02','16:15']];   /* når treningen starter (hallen fra 5. nov) */
-const startTimeFor=d=>{ let t=null; for(const [f,v] of TIME_FROM) if(String(d).slice(0,10)>=f) t=v; return t; };
 function clockSegs(P){
   const s=[], N=P.picks.length, add=(k,t,m)=>{ if(m>0) s.push({k,t,m}); };
   if(P.mode==='intern'){ const I=P.intern; I.rounds.forEach((rd,i)=>{ add('im',`Runde ${i+1}: `+rd.ms.map(m=>ikShort(I.names[m[0]])+'–'+ikShort(I.names[m[1]])).join(' · '),I.len); if(i<I.rounds.length-1) add('chg','Bytt kamp',1); }); return s; }
@@ -4314,11 +4345,13 @@ function venueFor(date){
   const def=date&&date<'2026-11-05'?{st:{place:'k11',part:'kvart'},sp:{place:'k11',part:'kvart'}}
     :(S.settings.venueDefault||{st:{place:'hall',part:'kvart'},sp:{place:'hall',part:'halv'}});
   const day=S.venue&&S.venue.day===date?S.venue:{};
-  const mk=k=>{ const v=Object.assign({},def[k],day[k]||{}); if(!VENUES[v.place]) v.place='hall'; if(!PARTS[v.part]) v.part='kvart';
+  calSync(); const fs=date?slotOf(date):null, own=fs&&VENUES[fs.place]?{place:fs.place}:{};   /* v108 (f121): bane per fast trening */
+  const mk=k=>{ const v=Object.assign({},def[k],own,day[k]||{}); if(!VENUES[v.place]) v.place='hall'; if(!PARTS[v.part]) v.part='kvart';
     const [w,h]=venueSize(v.place,v.part); return Object.assign(v,{w,h,name:VENUES[v.place],pname:PARTS[v.part]}); };
   return {st:mk('st'),sp:mk('sp')};
 }
 const NX_ENV={
+  calSync:()=>calSync(), trackOf:d=>trackOf(d), minFor:d=>stMin(d),
   VENUES,PARTS,venue:venueFor,mfmt,
   setVenue:(k,v,date)=>{ if(!CANS) return; if(!S.venue||S.venue.day!==date) S.venue={day:date}; S.venue[k]=v; save(); render(); },
   openCall:k=>openCall(0,k),
@@ -4340,7 +4373,7 @@ const NX_ENV={
   get canSess(){ return CANS; },
   setCoachHomes:(key,map)=>{ if(!CANS) return; S.coachHomes={[key]:map}; save(); },
   toggleCoach:n=>{ if(!CANS) return; S.coachPresent=S.coachPresent||{}; if(S.coachPresent[n]) delete S.coachPresent[n]; else S.coachPresent[n]=true; save(); render(); },
-  setMinutes:m=>{ S.settings.minutes=m; save(); render(); },
+  setMinutes:(m,d)=>{ calSync(); const f=slotOf(d||''); if(f&&f.min&&S.wheel&&Array.isArray(S.wheel.fixed)) f.min=m; else S.settings.minutes=m; save(); render(); },
   override:(d,i,id,N)=>{ if(!S.wheel||typeof S.wheel!=='object') S.wheel={themes:{}}; if(!S.wheel.sessions) S.wheel.sessions={};
     const a=(S.wheel.sessions[d]||[]).slice(0,N); while(a.length<N) a.push(null); a[i]=id||null;
     if(a.every(x=>!x)) delete S.wheel.sessions[d]; else S.wheel.sessions[d]=a; save(); render(); },
