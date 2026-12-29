@@ -1379,10 +1379,19 @@ function openCall(start,kind){
   callIx=Math.max(0,Math.min(start||0,callData.length-1)); drawCall();
   const v=$('callView'); v.classList.remove('hidden'); requestAnimationFrame(()=>v.classList.add('show')); document.body.style.overflow='hidden';
 }
+/* Rull til el, rett under det som ligger fast øverst (klokka og Dev-/staging-stripa). hold: rett opp igjen hvis siden flytter seg mens den tegnes, til brukeren tar i den. */
+function goTo(el,hold){
+  const at=()=>{ let top=0; document.querySelectorAll('.devbar,.stg').forEach(e=>{ if(getComputedStyle(e).position==='sticky'||getComputedStyle(e).position==='fixed') top=Math.max(top,e.offsetHeight); });
+    const c=document.querySelector('.nxclkw'); if(c&&c.offsetHeight&&c.parentElement.contains(el)&&c.compareDocumentPosition(el)&4) top=Math.max(top,6+c.offsetHeight);
+    return Math.max(0,el.getBoundingClientRect().top+scrollY-top-10); };
+  if(!hold) return window.scrollTo({top:at(),behavior:'smooth'});
+  let on=true; const off=()=>{ on=false; }, ev=['touchstart','wheel','pointerdown','keydown']; ev.forEach(e=>addEventListener(e,off,{once:true,passive:true}));
+  const go=()=>{ if(on&&el.isConnected) window.scrollTo(0,at()); }; go(); [60,200,450,800].forEach(ms=>setTimeout(go,ms)); setTimeout(()=>ev.forEach(e=>removeEventListener(e,off)),900);
+}
 function closeCall(toMap){
   const v=$('callView'); v.classList.remove('show'); document.body.style.overflow='';
   setTimeout(()=>{ v.classList.add('hidden');
-    if(toMap){ tab='ovelser'; render(); requestAnimationFrame(()=>{ const f=document.querySelector('#sessCards .nx-fig'); if(f) f.scrollIntoView({behavior:'smooth',block:'start'}); }); }
+    if(toMap){ tab='ovelser'; render(); requestAnimationFrame(()=>NX.goMine()); }
   },220);
 }
 function drawCall(){
@@ -3529,7 +3538,7 @@ function showFView(scroll){
   document.querySelectorAll('#sessCards .nx-fview').forEach(v=>v.hidden=Number(v.dataset.v)!==fView);
   document.querySelectorAll('#sessCards .nx-fseg button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.fgo)===fView)));
   document.querySelectorAll('#sessCards .nx-fst').forEach(x=>x.hidden=Number(x.dataset.spill)===fView);
-  const seg=document.querySelector('#sessCards .nx-fseg'); if(scroll&&seg) seg.scrollIntoView({behavior:'smooth',block:'start'});
+  const seg=document.querySelector('#sessCards .nx-fseg'); if(scroll&&seg) goTo(seg);
 }
 /* Oversiktskartet for felles øvelser: øvelse 1, øvelse 2 og spillet, én om gangen, med knapper for å bla. Utskriften viser alle. */
 function fellesViews(P){
@@ -3867,8 +3876,19 @@ function dsHtml(P){
 /* Nå/Neste oppdateres når runden skifter (kalles hvert sekund fra klokka). */
 function dsTick(){ const d=document.getElementById('nxDin'); if(!d||!NXP) return; const R=dsRound(NXP);
   if(d.dataset.k!==String(R.cur)&&d.dataset.k!=='x') d.outerHTML=dsHtml(NXP); }
-function openCard(k,play){ const d=document.getElementById('nx-card-'+k); if(!d) return; if(d.tagName==='DETAILS'){ d.open=true; DOPEN[d.id]=true; }
-  d.scrollIntoView({behavior:'smooth',block:'start'});
+/* Etter gruppene: rett til øvelsen treneren på denne telefonen har. Administrator og internkamper: kartet. Vet ikke appen hvem det er, spør den først. */
+let JUMP=false;
+function goMine(){
+  const P=NXP, fig=document.querySelector('#sessCards .nx-fig'), map=()=>{ if(fig) goTo(fig,true); }; JUMP=false;
+  if(!P||isDemo()||NX_ENV.canEdit||P.mode==='intern'||P.mode==='variasjon') return map();
+  if(document.getElementById('meSheet')){ JUMP=true; return map(); }
+  const CP=P._cp||(P._cp=coachPlan(P)), me=dsWho(P,CP), i=me?CP.byStation.indexOf(me):-1, din=document.getElementById('nxDin');
+  if(i>=0) return openCard(P.felles?(dsRound(P).cur>=1?1:0):i,false,true);
+  if(din) return goTo(din,true);
+  map();
+}
+function openCard(k,play,hold){ const d=document.getElementById('nx-card-'+k); if(!d) return; if(d.tagName==='DETAILS'){ d.open=true; DOPEN[d.id]=true; }
+  goTo(d,hold);
   if(play){ const b=d.querySelector('[data-big]'); if(b) setTimeout(()=>b.click(),350); } }   /* «Vis øvelsen» = stor animasjon */
 function meAsk(P,CP){
   if(ME_ASKED||NX_ENV.canEdit||isDemo()||P.w.preview||P.mode==='intern'||P.mode==='variasjon'||!CP.any||meName()) return;
@@ -3925,8 +3945,8 @@ document.addEventListener('click',ev=>{
   if(k==='vis'||k==='kort') return openCard(b.dataset.c,k==='vis');
   if(k==='meg'){ ME_ALL=false; ME_PICK=null; if(NXP) meSheet(NXP,NXP._cp||coachPlan(NXP)); return; }
   if(k==='alle'){ ME_ALL=true; if(NXP) meSheet(NXP,NXP._cp||coachPlan(NXP)); return; }
-  if(k==='ok'&&ME_PICK){ setMe(ME_PICK); if(sh) sh.remove(); NX_ENV.rerender(); return; }
-  if(k==='hopp'){ if(!meName()) setMe('-'); if(sh) sh.remove(); NX_ENV.rerender(); return; }
+  if(k==='ok'&&ME_PICK){ setMe(ME_PICK); if(sh) sh.remove(); NX_ENV.rerender(); if(JUMP) requestAnimationFrame(goMine); return; }
+  if(k==='hopp'){ if(!meName()) setMe('-'); if(sh) sh.remove(); JUMP=false; NX_ENV.rerender(); return; }
 });
 /* Hver rad: fra–til (dempet) | tittel på egen linje + tekst | varighet i et farget merke.
    Farge etter type: rigg grå, stasjoner/øvelser grønn, spill oransje, drikkepause blå. */
@@ -4783,7 +4803,7 @@ function pickEx(x,i,done){
   s.onchange=()=>done(()=>NX_ENV.override(P.key,P.fullIdx[k],s.value||null,P.NF),s.value?'«'+exA(s.value).title+'»':'');
   NX_ENV.pickSel(s,'Øvelse '+(k+1));
 }
-return {periodPlan,pickEx,layoutOf,INNER,internLock:ikLock,internLate:ikLate,internTeamOf:ikTeamOf,internCall:ikCall,internWhere:ikWhere,render,plan,whereOf,groupCall,teamCall,DEF_BALLS,printDoc,renderCoaches,preview:d=>{PREV=d||null;PREVMIN=null;fView=0;},get previewing(){return !!PREV;}};
+return {goMine,periodPlan,pickEx,layoutOf,INNER,internLock:ikLock,internLate:ikLate,internTeamOf:ikTeamOf,internCall:ikCall,internWhere:ikWhere,render,plan,whereOf,groupCall,teamCall,DEF_BALLS,printDoc,renderCoaches,preview:d=>{PREV=d||null;PREVMIN=null;fView=0;},get previewing(){return !!PREV;}};
 })();
 
 /* ---------- Baner (v92) ---------- */
